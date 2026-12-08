@@ -10,17 +10,20 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="KairoPro" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="theme-color" content="#F4F6FA" />
+    <meta name="theme-color" content="#EEF2F7" />
     <meta name="format-detection" content="telephone=no" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
-    <title>KairoPro — วิเคราะห์หุ้น ทอง ฟอเร็กซ์ & พอร์ตเรียลไทม์ © Mr.KAJORN</title>
+    <title>KairoPro — วิเคราะห์หุ้น ทอง ฟอเร็กซ์ & Kairo Core AI © Mr.KAJORN</title>
     <script>
       try {
         if (localStorage.getItem('kairo_theme_mode') === 'dark') {
           document.documentElement.classList.add('dark');
           document.documentElement.dataset.theme = 'dark';
+          document.documentElement.style.backgroundColor = '#0B111C';
+          var mt = document.querySelector('meta[name="theme-color"]');
+          if (mt) mt.setAttribute('content', '#0B111C');
         }
       } catch (e) {}
     </script>
@@ -28,7 +31,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   </head>
-  <body class="bg-[#F6F8FB] text-[#111111] antialiased selection:bg-[#5DF591]/50">
+  <body class="bg-[var(--kairo-bg)] text-[var(--kairo-ink)] antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

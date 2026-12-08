@@ -1,9 +1,8 @@
 import type { Plugin } from 'vite';
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { spawn } from 'node:child_process';
 import { runOnDeviceAIAnalyst } from '../src/engine/aiAnalystEngine';
 import {
   computeFastForexSignalFromTVRow,
@@ -18,12 +17,89 @@ import {
   normalizeEconomicEvents,
 } from '../src/engine/economicCalendar';
 import { mergeLiveTickIntoCandles, sanitizeCandles } from '../src/utils/candleSanitizer';
+import { isAllowedAiEndpointUrl } from '../src/utils/aiSecurity';
+import {
+  type BinanceTickerEntry,
+  getSafeBinanceUsdtPair,
+  isPlausibleLiveTick,
+  resolveSafeCryptoTick,
+} from '../src/utils/cryptoPriceGuard';
+import {
+  CRYPTO_REAL_NAMES,
+  getCryptoBaseTicker,
+  getCryptoDisplayName,
+} from '../src/utils/cryptoAssets';
+import {
+  matchesQuantScreenerFilters,
+  parseQuantFilterParam,
+} from '../src/utils/quantScreener';
+import {
+  hasValidInstallerMagicBytes,
+  isValidOllamaModelName,
+  OLLAMA_OFFICIAL_DOWNLOADS,
+} from '../src/utils/ollamaUtils';
+
+let binanceSnapCache: { expiresAt: number; map: Map<string, BinanceTickerEntry> } | null = null;
+let binanceSnapInFlight: Promise<Map<string, BinanceTickerEntry>> | null = null;
+let ollamaPullState: {
+  status: 'IDLE' | 'PULLING' | 'DONE' | 'ERROR';
+  model: string;
+  progressPct: number;
+  detail: string;
+  error?: string;
+} = { status: 'IDLE', model: '', progressPct: 0, detail: '' };
+
+async function fetchCachedBinanceSnapshot(): Promise<Map<string, BinanceTickerEntry>> {
+  const now = Date.now();
+  if (binanceSnapCache && binanceSnapCache.expiresAt > now) {
+    return binanceSnapCache.map;
+  }
+  if (binanceSnapInFlight) return binanceSnapInFlight;
+
+  binanceSnapInFlight = (async () => {
+    const urls = [
+      'https://data-api.binance.vision/api/v3/ticker/24hr',
+      'https://api.binance.com/api/v3/ticker/24hr',
+    ];
+    for (const url of urls) {
+      try {
+        const resp = await fetch(url, { signal: AbortSignal.timeout(2400) });
+        if (!resp.ok) continue;
+        const arr = (await resp.json()) as any[];
+        if (!Array.isArray(arr) || arr.length === 0) continue;
+        const map = new Map<string, BinanceTickerEntry>();
+        for (const row of arr) {
+          const sym = String(row?.symbol || '');
+          if (!sym.endsWith('USDT')) continue;
+          const lp = parseFloat(row?.lastPrice);
+          if (!Number.isFinite(lp) || lp <= 0) continue;
+          const cp = parseFloat(row?.priceChangePercent);
+          const hp = parseFloat(row?.highPrice);
+          const lwp = parseFloat(row?.lowPrice);
+          map.set(sym, {
+            price: lp,
+            changePercent: Number.isFinite(cp) ? cp : 0,
+            high: Number.isFinite(hp) && hp > 0 ? hp : lp,
+            low: Number.isFinite(lwp) && lwp > 0 ? lwp : lp,
+          });
+        }
+        if (map.size > 20) {
+          binanceSnapCache = { expiresAt: Date.now() + 2000, map };
+          return map;
+        }
+      } catch {
+        // try next mirror
+      }
+    }
+    return binanceSnapCache?.map ?? new Map<string, BinanceTickerEntry>();
+  })().finally(() => {
+    binanceSnapInFlight = null;
+  });
+
+  return binanceSnapInFlight;
+}
 
 let econCalCache: { expiresAt: number; events: EconomicCalendarEvent[] } | null = null;
-
-const __serverDir = path.dirname(fileURLToPath(import.meta.url));
-const PYTHON_ANALYST_SCRIPT = path.join(__serverDir, 'python_ai_analyst.py');
-const PYTHON_PORTFOLIO_SCRIPT = path.join(__serverDir, 'python_portfolio_health.py');
 
 export type AssetCategory = 'US_STOCK' | 'US_ETF' | 'TH_STOCK' | 'TH_DR' | 'GOLD' | 'FOREX' | 'CRYPTO';
 export type SessionState = 'OPEN' | 'PRE_MARKET' | 'POST_MARKET' | 'LUNCH_BREAK' | 'CLOSED';
@@ -1165,7 +1241,7 @@ async function buildFallbackUniverse(
       name: isForex
         ? fxCfg?.nameThai || `${baseCode}/${quoteCode}`
         : isGold
-        ? 'ทองคำโลก 99.99% (Dime! Gold Spot)'
+        ? 'ทองคำโลก 99.99% (Gold Spot XAU/USD)'
         : THAI_NAMES[sym] || sym,
       exchange: isForex ? 'FOREX' : isGold ? 'GOLD SPOT' : isTH ? 'SET' : 'US ETF',
       category,
@@ -1662,7 +1738,7 @@ async function syncUniverseNow(force = false): Promise<void> {
               const qv = parseFloat(x.quoteVolume) || 0;
               const tvArr = new Array(30).fill(null);
               tvArr[0] = `${coin}USD`;
-              tvArr[1] = coin;
+              tvArr[1] = CRYPTO_REAL_NAMES[coin] || coin;
               tvArr[2] = 'BINANCE';
               tvArr[5] = lp;
               tvArr[6] = cp;
@@ -1675,6 +1751,7 @@ async function syncUniverseNow(force = false): Promise<void> {
               tvArr[15] = Math.max(lp * 0.015, (hp - lwp) * 0.4);
               tvArr[16] = hp;
               tvArr[17] = lwp;
+              tvArr[22] = `crypto/XTVC${getCryptoBaseTicker(coin)}`;
               tvArr[24] = qv;
               tvArr[26] = parseFloat(x.openPrice) || lp;
               tvArr[27] = hp;
@@ -1890,7 +1967,7 @@ async function syncUniverseNow(force = false): Promise<void> {
           priceToBook: null,
           beta1Y: null,
           price: Number(close.toFixed(dec)),
-          changePercent: Number(Number(d[6] ?? 0).toFixed(2)),
+          changePercent: Number(chgSync.toFixed(2)),
           high52w: Number(Number(d[16] ?? close).toFixed(dec)),
           low52w: Number(Number(d[17] ?? close).toFixed(dec)),
           session: sess.session,
@@ -1920,24 +1997,35 @@ async function syncUniverseNow(force = false): Promise<void> {
         'FRAXUSD',
         'USDPUSD',
         'RLUSDUSD',
+        'USD1USD',
+        'RWUSDUSD',
+        'USDSUSD',
+        'BFUSDUSD',
+        'GHOUSD',
+        'CRVUSDUSD',
       ]);
+      const binSnapForSync = await fetchCachedBinanceSnapshot().catch(() => new Map<string, BinanceTickerEntry>());
       for (const r of cryptoRows) {
         const d = r.d;
-        const close = Number(d?.[5] ?? 0);
+        const rawClose = Number(d?.[5] ?? 0);
         const sym = String(d?.[0] || '').trim().toUpperCase();
-        if (!close || close <= 0 || !sym || STABLE_SKIP.has(sym)) continue;
+        if (!rawClose || rawClose <= 0 || !sym || STABLE_SKIP.has(sym)) continue;
+        // Anchor Binance-listed coins to Binance live price during 30s sync so prices NEVER ping-pong back to TV
+        const bSync = resolveSafeCryptoTick(sym, rawClose, binSnapForSync);
+        const close = bSync ? bSync.price : rawClose;
+        const chgSync = bSync ? bSync.changePercent : Number(d[6] ?? 0);
         const dec = close >= 100 ? 2 : close >= 1 ? 3 : close >= 0.01 ? 4 : 6;
         const mcap = typeof d[23] === 'number' && d[23] > 0 ? Number(d[23]) : null;
         const vol24 = typeof d[24] === 'number' && d[24] > 0 ? Number(d[24]) : Number(d[29] ?? 0) * close;
         const cItem: UniverseAssetItem = {
           id: r.s,
           symbol: sym,
-          name: `${String(d[1] || sym)} (${sym.replace(/USD$/, '')})`,
+          name: getCryptoDisplayName(sym, String(d[1] || '')),
           exchange: 'CRYPTO 24/7',
           category: 'CRYPTO',
           currency: 'USD',
           priceDecimals: dec,
-          logoid: d[22] ? String(d[22]) : null,
+          logoid: d[22] ? String(d[22]) : `crypto/XTVC${getCryptoBaseTicker(sym)}`,
           sector: 'Cryptocurrency',
           industry: 'Digital Assets',
           country: 'Global 24/7',
@@ -1964,7 +2052,7 @@ async function syncUniverseNow(force = false): Promise<void> {
           priceToBook: null,
           beta1Y: null,
           price: Number(close.toFixed(dec)),
-          changePercent: Number(Number(d[6] ?? 0).toFixed(2)),
+          changePercent: Number(chgSync.toFixed(2)),
           high52w: Number(Number(d[16] ?? close).toFixed(dec)),
           low52w: Number(Number(d[17] ?? close).toFixed(dec)),
           session: 'OPEN',
@@ -3744,62 +3832,6 @@ export interface AIAnalysisReport {
   riskFactors: string[];
 }
 
-function runPythonAIAnalyst(payload: {
-  item: UniverseAssetItem;
-  candles: RawCandle[];
-  news: NewsArticleItem[];
-  holders: InstitutionalReport;
-  marketSnapshot?: MarketDetailSnapshot | null;
-}): Promise<AIAnalysisReport | null> {
-  return new Promise((resolve) => {
-    try {
-      const child = spawn('python3', [PYTHON_ANALYST_SCRIPT], {
-        stdio: ['pipe', 'pipe', 'pipe'],
-      });
-      let stdout = '';
-      let settled = false;
-      const done = (res: AIAnalysisReport | null) => {
-        if (settled) return;
-        settled = true;
-        resolve(res);
-      };
-
-      const timeout = setTimeout(() => {
-        try {
-          child.kill('SIGKILL');
-        } catch {}
-        done(null);
-      }, 3500);
-
-      child.stdout.on('data', (chunk: Buffer) => {
-        stdout += chunk.toString('utf8');
-      });
-      child.on('error', () => {
-        clearTimeout(timeout);
-        done(null);
-      });
-      child.on('close', (code) => {
-        clearTimeout(timeout);
-        if (code === 0 && stdout.trim()) {
-          try {
-            const parsed = JSON.parse(stdout) as AIAnalysisReport;
-            if (parsed && typeof parsed.convictionScore === 'number') {
-              done(parsed);
-              return;
-            }
-          } catch {}
-        }
-        done(null);
-      });
-
-      child.stdin.write(JSON.stringify(payload));
-      child.stdin.end();
-    } catch {
-      resolve(null);
-    }
-  });
-}
-
 async function generateAIReport(
   item: UniverseAssetItem,
   candles: RawCandle[],
@@ -3817,8 +3849,7 @@ async function generateAIReport(
       marketSnapshot,
     }) as any;
   } catch {
-    const pyReport = await runPythonAIAnalyst({ item, candles, news, holders, marketSnapshot });
-    if (pyReport) return pyReport;
+    // Fall through to lightweight summary below
   }
 
   const sig = item.signal;
@@ -4766,6 +4797,342 @@ export function marketApiPlugin(): Plugin {
       server.middlewares.use(async (req, res, next) => {
         if (!req.url) return next();
 
+        // Hardened Kairo Core Hybrid AI Proxy (Dev Server — eliminates browser CORS for Gemini/OpenAI/Ollama)
+        if (
+          (req.url.startsWith('/api/ai/kairo-core') || req.url.startsWith('/api/ai/test-connection')) &&
+          req.method === 'POST'
+        ) {
+          try {
+            const payload = await readJsonBody(req, 2 * 1024 * 1024);
+            const rawUrl = String(payload?.url || '');
+            const kind = payload?.kind === 'LOCAL' ? 'LOCAL' : 'CLOUD';
+            const check = isAllowedAiEndpointUrl(rawUrl, kind);
+            if (!check.ok || !check.normalizedUrl) {
+              res.statusCode = 400;
+              res.setHeader('Content-Type', 'application/json; charset=utf-8');
+              res.end(JSON.stringify({ ok: false, status: 400, error: check.reason || 'URL ไม่อนุญาต' }));
+              return;
+            }
+            const method = payload?.method === 'GET' ? 'GET' : 'POST';
+            const rawHeaders = payload?.headers && typeof payload.headers === 'object' ? payload.headers : {};
+            const fwdHeaders: Record<string, string> = { Accept: 'application/json' };
+            if (method === 'POST') fwdHeaders['Content-Type'] = 'application/json';
+            for (const [k, v] of Object.entries(rawHeaders)) {
+              const lower = k.toLowerCase();
+              if (
+                (lower === 'authorization' || lower === 'x-api-key' || lower === 'http-referer' || lower === 'x-title') &&
+                typeof v === 'string' &&
+                v.trim()
+              ) {
+                fwdHeaders[k] = v.trim();
+              }
+            }
+
+            const upstream = await fetch(check.normalizedUrl, {
+              method,
+              headers: fwdHeaders,
+              body: method === 'POST' ? JSON.stringify(payload?.body ?? {}) : undefined,
+              redirect: 'error',
+              signal: AbortSignal.timeout(kind === 'LOCAL' ? 90_000 : 35_000),
+            });
+            const text = await upstream.text();
+            let parsedData: any = null;
+            try {
+              parsedData = text ? JSON.parse(text) : null;
+            } catch {
+              parsedData = { rawText: text.slice(0, 600) };
+            }
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.end(
+              JSON.stringify({
+                ok: upstream.ok,
+                status: upstream.status,
+                data: parsedData,
+                error: upstream.ok
+                  ? undefined
+                  : parsedData?.error?.message || `HTTP ${upstream.status}`,
+              })
+            );
+            return;
+          } catch (err: any) {
+            res.statusCode = 502;
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.end(
+              JSON.stringify({
+                ok: false,
+                status: 502,
+                error: err?.message || 'AI proxy request failed',
+              })
+            );
+            return;
+          }
+        }
+
+        // ── 1-Click Ollama Lifecycle Management Endpoints (Loopback & Official HTTPS Only) ──
+        if (req.url.startsWith('/api/ai/ollama/')) {
+          const remoteAddr = String(req.socket?.remoteAddress || '');
+          const isLoopbackClient =
+            remoteAddr === '127.0.0.1' ||
+            remoteAddr === '::1' ||
+            remoteAddr === '::ffff:127.0.0.1';
+          if (!isLoopbackClient) {
+            res.statusCode = 403;
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.end(JSON.stringify({ ok: false, message: 'Ollama management is restricted to localhost only.' }));
+            return;
+          }
+          const parsedUrl = new URL(req.url, 'http://localhost');
+          const pName = parsedUrl.pathname;
+          const sendJson = (code: number, obj: unknown) => {
+            res.statusCode = code;
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.end(JSON.stringify(obj));
+          };
+
+          const findOllamaBinary = (): { installed: boolean; binaryPath: string | null; appBundle: string | null } => {
+            const home = os.homedir();
+            const plat = process.platform;
+            if (plat === 'darwin') {
+              const appPaths = ['/Applications/Ollama.app', path.join(home, 'Applications', 'Ollama.app')];
+              const foundApp = appPaths.find((p) => fs.existsSync(p)) || null;
+              const binPaths = [
+                '/usr/local/bin/ollama',
+                '/opt/homebrew/bin/ollama',
+                path.join(home, 'Applications', 'Ollama.app', 'Contents', 'Resources', 'ollama'),
+                '/Applications/Ollama.app/Contents/Resources/ollama',
+              ];
+              const foundBin = binPaths.find((p) => fs.existsSync(p)) || null;
+              return { installed: Boolean(foundApp || foundBin), binaryPath: foundBin, appBundle: foundApp };
+            }
+            if (plat === 'win32') {
+              const localApp = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
+              const winBin = path.join(localApp, 'Programs', 'Ollama', 'ollama.exe');
+              return { installed: fs.existsSync(winBin), binaryPath: fs.existsSync(winBin) ? winBin : null, appBundle: null };
+            }
+            const linBin = ['/usr/local/bin/ollama', '/usr/bin/ollama'].find((p) => fs.existsSync(p)) || null;
+            return { installed: Boolean(linBin), binaryPath: linBin, appBundle: null };
+          };
+
+          const probeOllamaTags = async (): Promise<{ running: boolean; models: string[] }> => {
+            try {
+              const r = await fetch('http://127.0.0.1:11434/api/tags', { signal: AbortSignal.timeout(1500) });
+              if (!r.ok) return { running: false, models: [] };
+              const j: any = await r.json();
+              const models = Array.isArray(j?.models)
+                ? j.models.map((m: any) => String(m?.name || '')).filter(Boolean)
+                : [];
+              return { running: true, models };
+            } catch {
+              return { running: false, models: [] };
+            }
+          };
+
+          if (pName === '/api/ai/ollama/status' && req.method === 'GET') {
+            const bin = findOllamaBinary();
+            const probe = await probeOllamaTags();
+            sendJson(200, {
+              installed: bin.installed || probe.running,
+              running: probe.running,
+              endpoint: 'http://127.0.0.1:11434/v1',
+              models: probe.models,
+              platform: process.platform,
+              binaryPath: bin.binaryPath,
+              canAutoInstall: process.platform === 'darwin' || process.platform === 'win32',
+            });
+            return;
+          }
+
+          if (pName === '/api/ai/ollama/start' && req.method === 'POST') {
+            const already = await probeOllamaTags();
+            if (already.running) {
+              sendJson(200, { ok: true, running: true, message: 'Ollama กำลังทำงานอยู่แล้ว' });
+              return;
+            }
+            const bin = findOllamaBinary();
+            if (!bin.installed) {
+              sendJson(200, { ok: false, running: false, message: 'ยังไม่ได้ติดตั้ง Ollama บนเครื่องนี้ กรุณากดปุ่ม "ติดตั้ง Ollama"' });
+              return;
+            }
+            try {
+              if (process.platform === 'darwin' && bin.appBundle) {
+                const child = spawn('open', ['-a', bin.appBundle], { detached: true, stdio: 'ignore' });
+                child.unref();
+              } else if (bin.binaryPath) {
+                const child = spawn(bin.binaryPath, ['serve'], { detached: true, stdio: 'ignore' });
+                child.unref();
+              }
+              for (let i = 0; i < 12; i++) {
+                await new Promise((r) => setTimeout(r, 600));
+                const check = await probeOllamaTags();
+                if (check.running) {
+                  sendJson(200, { ok: true, running: true, message: 'เปิด Ollama สำเร็จพร้อมใช้งานแล้ว' });
+                  return;
+                }
+              }
+              sendJson(200, { ok: false, running: false, message: 'สั่งเปิด Ollama แล้ว กรุณารอสักครู่แล้วกดรีเฟรชสถานะ' });
+            } catch (err: any) {
+              sendJson(200, { ok: false, running: false, message: err?.message || 'เปิด Ollama ไม่สำเร็จ' });
+            }
+            return;
+          }
+
+          if (pName === '/api/ai/ollama/install' && req.method === 'POST') {
+            const plat = process.platform;
+            if (plat !== 'darwin' && plat !== 'win32') {
+              sendJson(200, {
+                ok: true,
+                manualUrl: OLLAMA_OFFICIAL_DOWNLOADS.page,
+                message: 'เปิดหน้าดาวน์โหลด Ollama ทางการสำหรับระบบของคุณ',
+              });
+              return;
+            }
+            try {
+              const dlUrl = plat === 'darwin' ? OLLAMA_OFFICIAL_DOWNLOADS.darwin : OLLAMA_OFFICIAL_DOWNLOADS.win32;
+              const resp = await fetch(dlUrl, { signal: AbortSignal.timeout(180_000) });
+              if (!resp.ok || !String(resp.url || '').startsWith('https://')) {
+                sendJson(200, { ok: false, manualUrl: OLLAMA_OFFICIAL_DOWNLOADS.page, message: `ดาวน์โหลดไม่สำเร็จหรือไม่ปลอดภัย (HTTP ${resp.status})` });
+                return;
+              }
+              const arrBuf = await resp.arrayBuffer();
+              const buf = Buffer.from(arrBuf);
+              if (!hasValidInstallerMagicBytes(buf, plat)) {
+                sendJson(200, { ok: false, manualUrl: OLLAMA_OFFICIAL_DOWNLOADS.page, message: 'ไฟล์ติดตั้งที่โหลดมาไม่ผ่านการตรวจความถูกต้อง (Magic Bytes)' });
+                return;
+              }
+              const home = os.homedir();
+              if (plat === 'darwin') {
+                const zipPath = path.join(os.tmpdir(), `kairo-ollama-darwin-${Date.now()}.zip`);
+                const userAppsDir = path.join(home, 'Applications');
+                fs.mkdirSync(userAppsDir, { recursive: true });
+                fs.writeFileSync(zipPath, buf);
+                try {
+                  await new Promise<void>((resolve, reject) => {
+                    const u = spawn('/usr/bin/unzip', ['-oq', zipPath, '-d', userAppsDir], { stdio: 'ignore' });
+                    u.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`unzip exit ${code}`))));
+                    u.on('error', reject);
+                  });
+                } finally {
+                  fs.promises.unlink(zipPath).catch(() => {});
+                }
+                const appTarget = path.join(userAppsDir, 'Ollama.app');
+                if (fs.existsSync(appTarget)) {
+                  const launcher = spawn('open', ['-a', appTarget], { detached: true, stdio: 'ignore' });
+                  launcher.unref();
+                  for (let i = 0; i < 12; i++) {
+                    await new Promise((r) => setTimeout(r, 700));
+                    const check = await probeOllamaTags();
+                    if (check.running) {
+                      sendJson(200, { ok: true, installed: true, running: true, message: 'ติดตั้งและเปิด Ollama ที่ ~/Applications/Ollama.app สำเร็จแล้ว!' });
+                      return;
+                    }
+                  }
+                  sendJson(200, { ok: true, installed: true, running: false, message: 'ติดตั้ง Ollama ที่ ~/Applications/Ollama.app แล้ว กรุณากดยืนยันหน้าต่าง Ollama ที่เด้งขึ้นมา' });
+                  return;
+                }
+              } else {
+                const dlDir = path.join(home, 'Downloads');
+                fs.mkdirSync(dlDir, { recursive: true });
+                const exePath = path.join(dlDir, 'OllamaSetup.exe');
+                fs.writeFileSync(exePath, buf);
+                const launcher = spawn(exePath, [], { detached: true, stdio: 'ignore' });
+                launcher.unref();
+                sendJson(200, { ok: true, installed: false, running: false, message: 'ดาวน์โหลดและเปิดหน้าต่างติดตั้ง OllamaSetup.exe ให้แล้ว ติดตั้งเสร็จแล้วกดรีเฟรชได้เลย' });
+                return;
+              }
+            } catch (err: any) {
+              sendJson(200, {
+                ok: false,
+                manualUrl: OLLAMA_OFFICIAL_DOWNLOADS.page,
+                message: err?.message || 'ติดตั้งอัตโนมัติไม่สำเร็จ สามารถดาวน์โหลดจาก ollama.com ได้โดยตรง',
+              });
+            }
+            return;
+          }
+
+          if (pName === '/api/ai/ollama/pull-status' && req.method === 'GET') {
+            sendJson(200, ollamaPullState);
+            return;
+          }
+
+          if (pName === '/api/ai/ollama/pull' && req.method === 'POST') {
+            try {
+              const body = await readJsonBody(req, 64 * 1024);
+              const model = String(body?.model || '').trim();
+              if (!isValidOllamaModelName(model)) {
+                sendJson(400, { ok: false, message: 'ชื่อโมเดลไม่ถูกต้อง' });
+                return;
+              }
+              if (ollamaPullState.status === 'PULLING') {
+                sendJson(409, { ok: false, message: `กำลังดาวน์โหลดโมเดล ${ollamaPullState.model} อยู่ กรุณารอให้เสร็จก่อน` });
+                return;
+              }
+              const probe = await probeOllamaTags();
+              if (!probe.running) {
+                sendJson(200, { ok: false, message: 'Ollama ยังไม่ทำงาน กรุณากด "เปิด Ollama" ก่อนโหลดโมเดล' });
+                return;
+              }
+              ollamaPullState = { status: 'PULLING', model, progressPct: 2, detail: `กำลังเชื่อมต่อเพื่อโหลด ${model}...` };
+              void (async () => {
+                let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+                try {
+                  const pullResp = await fetch('http://127.0.0.1:11434/api/pull', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: model, stream: true }),
+                  });
+                  if (!pullResp.ok || !pullResp.body) {
+                    ollamaPullState = { status: 'ERROR', model, progressPct: 0, detail: 'โหลดโมเดลไม่สำเร็จ', error: `HTTP ${pullResp.status}` };
+                    return;
+                  }
+                  reader = pullResp.body.getReader();
+                  const decoder = new TextDecoder();
+                  let carry = '';
+                  while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    carry += decoder.decode(value, { stream: true });
+                    const lines = carry.split('\n');
+                    carry = lines.pop() || '';
+                    for (const line of lines) {
+                      if (!line.trim()) continue;
+                      try {
+                        const evt = JSON.parse(line);
+                        if (evt.error) {
+                          ollamaPullState = { status: 'ERROR', model, progressPct: 0, detail: String(evt.error), error: String(evt.error) };
+                          await reader.cancel().catch(() => {});
+                          return;
+                        }
+                        const pct =
+                          typeof evt.total === 'number' && evt.total > 0 && typeof evt.completed === 'number'
+                            ? Math.min(99, Math.max(1, Math.round((evt.completed / evt.total) * 100)))
+                            : ollamaPullState.progressPct;
+                        ollamaPullState = {
+                          status: evt.status === 'success' ? 'DONE' : 'PULLING',
+                          model,
+                          progressPct: evt.status === 'success' ? 100 : pct,
+                          detail: String(evt.status || `กำลังโหลด ${model}...`),
+                        };
+                      } catch {
+                        // ignore partial line
+                      }
+                    }
+                  }
+                  if (ollamaPullState.status === 'PULLING') {
+                    ollamaPullState = { status: 'DONE', model, progressPct: 100, detail: `โหลดโมเดล ${model} สำเร็จพร้อมใช้งาน` };
+                  }
+                } catch (e: any) {
+                  ollamaPullState = { status: 'ERROR', model, progressPct: 0, detail: e?.message || 'การโหลดโมเดลขัดข้อง', error: e?.message };
+                }
+              })();
+              sendJson(200, { ok: true, message: `เริ่มดาวน์โหลดโมเดล ${model} แล้ว` });
+            } catch (err: any) {
+              sendJson(500, { ok: false, message: err?.message || 'Pull failed' });
+            }
+            return;
+          }
+        }
+
         // SVG Logo Proxy endpoint: /api/logo?id=nvidia or /api/logo?id=country/JP
         if (req.url.startsWith('/api/logo')) {
           try {
@@ -4945,6 +5312,7 @@ export function marketApiPlugin(): Plugin {
             const sector = (parsed.searchParams.get('sector') || 'ALL').toUpperCase();
             const signal = (parsed.searchParams.get('signal') || 'ALL').toUpperCase();
             const openOnly = parsed.searchParams.get('openOnly') === '1';
+            const quantFilters = parseQuantFilterParam(parsed.searchParams.get('quantFilters'));
             const sortBy = (parsed.searchParams.get('sort') || 'POPULAR').toUpperCase();
             const watchlistIds = (parsed.searchParams.get('watchlist') || '')
               .split(',')
@@ -5053,6 +5421,7 @@ export function marketApiPlugin(): Plugin {
               if (!matchesTrending(item)) return false;
 
               if (openOnly && item.session !== 'OPEN') return false;
+              if (quantFilters.length > 0 && !matchesQuantScreenerFilters(item, quantFilters)) return false;
 
               if (q) {
                 const qNoSlash = q.replace(/\//g, '');
@@ -5190,37 +5559,10 @@ export function marketApiPlugin(): Plugin {
             ];
 
             const cryptoIds = rawIds.filter((id) => id.startsWith('CRYPTO:') && id.endsWith('USD'));
-            const binanceMap = new Map<string, { price: number; changePercent: number; high: number; low: number }>();
-            const binanceSyms = cryptoIds
-              .map((id) => ({ id, pair: `${id.replace('CRYPTO:', '').replace(/USD$/, '')}USDT` }))
-              .filter((x) => /^[A-Z0-9]{2,12}USDT$/.test(x.pair));
-
             const binancePromise =
-              binanceSyms.length > 0
-                ? (async () => {
-                    const out: any[] = [];
-                    const chunks: typeof binanceSyms[] = [];
-                    for (let i = 0; i < binanceSyms.length; i += 20) {
-                      chunks.push(binanceSyms.slice(i, i + 20));
-                    }
-                    const results = await Promise.all(
-                      chunks.map((chunk) =>
-                        fetch(
-                          `https://api.binance.com/api/v3/ticker/24hr?symbols=${encodeURIComponent(
-                            JSON.stringify(chunk.map((b) => b.pair))
-                          )}`,
-                          { signal: AbortSignal.timeout(1600) }
-                        )
-                          .then((r) => (r.ok ? r.json() : null))
-                          .catch(() => null)
-                      )
-                    );
-                    for (const resArr of results) {
-                      if (Array.isArray(resArr)) out.push(...resArr);
-                    }
-                    return out.length > 0 ? out : null;
-                  })()
-                : Promise.resolve(null);
+              cryptoIds.length > 0
+                ? fetchCachedBinanceSnapshot()
+                : Promise.resolve(new Map<string, BinanceTickerEntry>());
 
             const nonCryptoMap = new Map<string, string>();
             for (const id of rawIds) {
@@ -5293,7 +5635,7 @@ export function marketApiPlugin(): Plugin {
                   }).catch(() => null)
                 : Promise.resolve(null);
 
-            const [tvRes, binData, ySparkData, sqList] = await Promise.all([
+            const [tvRes, binanceMap, ySparkData, sqList] = await Promise.all([
               tvPromise,
               binancePromise,
               yahooSparkPromise,
@@ -5331,24 +5673,6 @@ export function marketApiPlugin(): Plugin {
               }
             }
 
-            if (Array.isArray(binData)) {
-              for (const row of binData) {
-                const sym = String(row?.symbol || '');
-                const lp = parseFloat(row?.lastPrice);
-                const cp = parseFloat(row?.priceChangePercent);
-                const hp = parseFloat(row?.highPrice);
-                const lwp = parseFloat(row?.lowPrice);
-                if (sym && Number.isFinite(lp) && lp > 0) {
-                  binanceMap.set(sym, {
-                    price: lp,
-                    changePercent: Number.isFinite(cp) ? cp : 0,
-                    high: Number.isFinite(hp) ? hp : lp,
-                    low: Number.isFinite(lwp) ? lwp : lp,
-                  });
-                }
-              }
-            }
-
             if (tvRes) {
               try {
                 if (tvRes.status === 429) {
@@ -5364,16 +5688,15 @@ export function marketApiPlugin(): Plugin {
                     const item = universeById.get(id);
                     if (!item) continue;
                     const dec = item.priceDecimals ?? 2;
-                    const bKey = id.startsWith('CRYPTO:')
-                      ? `${id.replace('CRYPTO:', '').replace(/USD$/, '')}USDT`
-                      : '';
-                    const bTick = bKey ? binanceMap.get(bKey) : undefined;
+                    const bTick =
+                      item.category === 'CRYPTO'
+                        ? resolveSafeCryptoTick(item.symbol, item.price, binanceMap)
+                        : null;
                     if (bTick) {
-                      const bDec = bTick.price >= 100 ? 2 : bTick.price >= 1 ? 3 : bTick.price >= 0.01 ? 4 : 6;
-                      item.price = Number(bTick.price.toFixed(bDec));
-                      item.changePercent = Number(bTick.changePercent.toFixed(2));
-                      item.dayHigh = Number(bTick.high.toFixed(bDec));
-                      item.dayLow = Number(bTick.low.toFixed(bDec));
+                      item.price = bTick.price;
+                      item.changePercent = bTick.changePercent;
+                      item.dayHigh = bTick.high;
+                      item.dayLow = bTick.low;
                       quotes[id] = {
                         price: item.price,
                         changePercent: item.changePercent,
@@ -5528,20 +5851,21 @@ export function marketApiPlugin(): Plugin {
               const item = universeById.get(id);
               if (!item) continue;
               const dec = item.priceDecimals ?? 2;
-              if (id.startsWith('CRYPTO:')) {
-                const bTick = binanceMap.get(`${id.replace('CRYPTO:', '').replace(/USD$/, '')}USDT`);
+              if (item.category === 'CRYPTO') {
+                const bTick = resolveSafeCryptoTick(item.symbol, item.price, binanceMap);
                 if (bTick) {
-                  const bDec = bTick.price >= 100 ? 2 : bTick.price >= 1 ? 3 : bTick.price >= 0.01 ? 4 : 6;
-                  item.price = Number(bTick.price.toFixed(bDec));
-                  item.changePercent = Number(bTick.changePercent.toFixed(2));
+                  item.price = bTick.price;
+                  item.changePercent = bTick.changePercent;
+                  item.dayHigh = bTick.high;
+                  item.dayLow = bTick.low;
                   quotes[id] = {
                     price: item.price,
                     changePercent: item.changePercent,
                     extPrice: null,
                     extChangePercent: null,
                     extLabel: null,
-                    dayHigh: Number(bTick.high.toFixed(bDec)),
-                    dayLow: Number(bTick.low.toFixed(bDec)),
+                    dayHigh: bTick.high,
+                    dayLow: bTick.low,
                   };
                   continue;
                 }
@@ -5664,26 +5988,38 @@ export function marketApiPlugin(): Plugin {
               }
             }
 
-            // FAST-PATH 1: Crypto -> Binance 24hr direct (returns immediately in ~80-150ms)
+            // FAST-PATH 1: Crypto -> Cached Binance snapshot + sanity guard (zero cross-exchange jumping!)
             if (item.category === 'CRYPTO') {
               try {
-                const bSym = `${item.symbol.replace(/USD$/i, '')}USDT`;
-                const bRes = await fetch(
-                  `https://api.binance.com/api/v3/ticker/24hr?symbol=${encodeURIComponent(bSym)}`,
-                  { signal: AbortSignal.timeout(1200) }
-                );
-                if (bRes.ok) {
-                  const bJson = (await bRes.json()) as any;
-                  const lp = parseFloat(bJson?.lastPrice);
-                  const cp = parseFloat(bJson?.priceChangePercent);
-                  const hp = parseFloat(bJson?.highPrice);
-                  const lwp = parseFloat(bJson?.lowPrice);
-                  if (Number.isFinite(lp) && lp > 0) {
-                    livePrice = Number(lp.toFixed(pxDec));
-                    if (Number.isFinite(cp)) liveChangePct = Number(cp.toFixed(2));
-                    if (Number.isFinite(hp)) dayHigh = Number(hp.toFixed(pxDec));
-                    if (Number.isFinite(lwp)) dayLow = Number(lwp.toFixed(pxDec));
-                    gotTvQuote = true;
+                const binSnap = await fetchCachedBinanceSnapshot();
+                const safeTick = resolveSafeCryptoTick(item.symbol, item.price, binSnap);
+                if (safeTick) {
+                  livePrice = safeTick.price;
+                  liveChangePct = safeTick.changePercent;
+                  dayHigh = safeTick.high;
+                  dayLow = safeTick.low;
+                  gotTvQuote = true;
+                } else {
+                  const bSym = getSafeBinanceUsdtPair(item.symbol);
+                  if (bSym) {
+                    const bRes = await fetch(
+                      `https://data-api.binance.vision/api/v3/ticker/24hr?symbol=${encodeURIComponent(bSym)}`,
+                      { signal: AbortSignal.timeout(1200) }
+                    );
+                    if (bRes.ok) {
+                      const bJson = (await bRes.json()) as any;
+                      const lp = parseFloat(bJson?.lastPrice);
+                      const cp = parseFloat(bJson?.priceChangePercent);
+                      const hp = parseFloat(bJson?.highPrice);
+                      const lwp = parseFloat(bJson?.lowPrice);
+                      if (isPlausibleLiveTick(lp, item.price)) {
+                        livePrice = Number(lp.toFixed(pxDec));
+                        if (Number.isFinite(cp)) liveChangePct = Number(cp.toFixed(2));
+                        if (Number.isFinite(hp)) dayHigh = Number(hp.toFixed(pxDec));
+                        if (Number.isFinite(lwp)) dayLow = Number(lwp.toFixed(pxDec));
+                        gotTvQuote = true;
+                      }
+                    }
                   }
                 }
               } catch {
@@ -6438,41 +6774,11 @@ export function marketApiPlugin(): Plugin {
                 upcomingExDivTs: u.upcomingExDivTs ?? null,
               }));
 
-            const healthReport = await new Promise<any>((resolve) => {
-              const child = spawn('python3', [PYTHON_PORTFOLIO_SCRIPT], {
-                stdio: ['pipe', 'pipe', 'pipe'],
-              });
-              let out = '';
-              const timer = setTimeout(() => {
-                try { child.kill('SIGKILL'); } catch {}
-                resolve(null);
-              }, 3500);
-              child.stdout.on('data', (c: Buffer) => { out += c.toString('utf8'); });
-              child.on('error', () => { clearTimeout(timer); resolve(null); });
-              child.on('close', (code) => {
-                clearTimeout(timer);
-                if (code === 0 && out.trim()) {
-                  try { resolve(JSON.parse(out)); return; } catch {}
-                }
-                resolve(null);
-              });
-              child.stdin.write(
-                JSON.stringify({
-                  holdings: enrichedHoldings,
-                  watchlist: enrichedWatchlist,
-                  usdThbRate: usdRate,
-                })
-              );
-              child.stdin.end();
+            const finalHealthReport = runOnDevicePortfolioHealth({
+              holdings: enrichedHoldings,
+              watchlist: enrichedWatchlist,
+              usdThbRate: usdRate,
             });
-
-            const finalHealthReport =
-              healthReport ||
-              runOnDevicePortfolioHealth({
-                holdings: enrichedHoldings,
-                watchlist: enrichedWatchlist,
-                usdThbRate: usdRate,
-              });
 
             res.statusCode = 200;
             res.setHeader('Content-Type', 'application/json; charset=utf-8');

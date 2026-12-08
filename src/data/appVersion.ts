@@ -1,5 +1,5 @@
 export const APP_NAME = 'KairoPro';
-export const APP_VERSION = '1.0.29';
+export const APP_VERSION = '2.1.0';
 export const APP_COPYRIGHT = '© Mr.KAJORN';
 export const DEFAULT_GITHUB_REPO = 'mrkajorn/kairopro-releases';
 export const DEFAULT_RELEASE_FEED_URL = `https://raw.githubusercontent.com/${DEFAULT_GITHUB_REPO}/main/public/version.json`;
@@ -67,6 +67,38 @@ export interface KairoDesktopBridge {
     openAtLogin: boolean;
   }>;
   setBadgeCount?: (count: number) => Promise<void>;
+  invokeAI?: (req: {
+    url: string;
+    method?: 'GET' | 'POST';
+    headers?: Record<string, string>;
+    body?: unknown;
+    kind: 'CLOUD' | 'LOCAL';
+  }) => Promise<{ ok: boolean; status: number; data: any; error?: string }>;
+  ollamaStatus?: () => Promise<{
+    installed: boolean;
+    running: boolean;
+    endpoint: string;
+    models: string[];
+    platform: string;
+    binaryPath?: string | null;
+    canAutoInstall: boolean;
+  }>;
+  ollamaInstall?: () => Promise<{
+    ok: boolean;
+    message: string;
+    manualUrl?: string;
+    installed?: boolean;
+    running?: boolean;
+  }>;
+  ollamaStart?: () => Promise<{ ok: boolean; message: string; running?: boolean }>;
+  ollamaPull?: (model: string) => Promise<{ ok: boolean; message: string }>;
+  ollamaPullStatus?: () => Promise<{
+    status: 'IDLE' | 'PULLING' | 'DONE' | 'ERROR';
+    model: string;
+    progressPct: number;
+    detail: string;
+    error?: string;
+  }>;
   openExternal: (url: string) => Promise<void>;
   onUpdateStatus: (cb: (status: DesktopUpdateStatus) => void) => () => void;
 }

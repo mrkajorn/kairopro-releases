@@ -396,17 +396,17 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
   return (
     <div className="space-y-4 pb-14">
       {/* Header + 2-Pill Mode Switcher */}
-      <div className="rounded-3xl bg-white border border-[#EAEEF4] p-4 sm:p-5 shadow-[0_2px_12px_rgba(17,17,17,0.03)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="rounded-3xl kairo-surface p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-lg font-black text-[#111111] tracking-tight">
+          <h2 className="text-lg font-black text-[var(--kairo-ink)] tracking-tight">
             เครื่องมือเปรียบเทียบ & จำลองลงทุน
           </h2>
-          <p className="text-xs text-[#64748B] mt-0.5">
+          <p className="text-xs text-[var(--kairo-ink-muted)] mt-0.5">
             เปรียบเทียบผลตอบแทนและ AI Score พร้อมกันได้สูงสุด {MAX_COMPARE} สินทรัพย์ (หุ้น, ETF, ทอง, คริปโต, Forex)
           </p>
         </div>
 
-        <div className="inline-flex bg-[#F3F5F8] p-1 rounded-full self-start sm:self-auto">
+        <div className="inline-flex kairo-recessed p-1 rounded-full self-start sm:self-auto">
           {(
             [
               { id: 'COMPARE' as const, label: 'เปรียบเทียบหลายสินทรัพย์', icon: <Scale className="w-3.5 h-3.5" /> },
@@ -421,14 +421,14 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                 whileTap={{ scale: 0.96 }}
                 onClick={() => setSubTab(tab.id)}
                 className={`relative inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-extrabold transition-colors cursor-pointer ${
-                  active ? 'text-white' : 'text-[#64748B] hover:text-[#111111]'
+                  active ? 'text-white' : 'text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)]'
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId="kairo-tools-tab"
                     transition={{ type: 'spring', stiffness: 440, damping: 32 }}
-                    className="absolute inset-0 rounded-full kairo-spring-pill shadow-xs"
+                    className="absolute inset-0 rounded-full kairo-ai-gradient shadow-[0_6px_16px_-4px_rgba(37,99,235,0.45)]"
                   />
                 )}
                 <span className="relative z-10 inline-flex items-center gap-1.5">
@@ -447,10 +447,10 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
       {subTab === 'COMPARE' && (
         <div className="space-y-4">
           {/* Selector Bar */}
-          <div className="rounded-3xl bg-white border border-[#EAEEF4] p-4 sm:p-5 space-y-3 shadow-[0_2px_12px_rgba(17,17,17,0.02)]">
+          <div className="rounded-3xl kairo-surface p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[11px] font-bold text-[#64748B]">ชุดเทียบยอดนิยม:</span>
+                <span className="text-[11px] font-bold text-[var(--kairo-ink-muted)]">ชุดเทียบยอดนิยม:</span>
                 {COMPARE_PRESETS.map((p) => (
                   <button
                     key={p.label}
@@ -459,13 +459,13 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                       setCompareIds(p.ids);
                       setHoverIdx(null);
                     }}
-                    className="px-2.5 py-1 rounded-full bg-[#F6F8FB] hover:bg-[#EAEFF5] border border-[#E5EAF0] text-[11px] font-bold text-[#475569] cursor-pointer transition-colors"
+                    className="px-2.5 py-1 rounded-full bg-[#F6F8FB] hover:bg-[#EAEFF5] border border-[var(--kairo-border)] text-[11px] font-bold text-[var(--kairo-ink-secondary)] cursor-pointer transition-colors"
                   >
                     {p.label}
                   </button>
                 ))}
               </div>
-              <span className="text-[11px] font-extrabold text-[#64748B] tabular-nums">
+              <span className="text-[11px] font-extrabold text-[var(--kairo-ink-muted)] tabular-nums">
                 เลือกได้สูงสุด {MAX_COMPARE} รายการ ({compareIds.length}/{MAX_COMPARE})
               </span>
             </div>
@@ -482,7 +482,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                 return (
                   <span
                     key={id}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F6F8FB] border border-[#E2E7EE] text-xs font-extrabold text-[#111111]"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F6F8FB] border border-[#E2E7EE] text-xs font-extrabold text-[var(--kairo-ink)]"
                   >
                     <span
                       className="w-2.5 h-2.5 rounded-full shrink-0"
@@ -493,7 +493,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                       <button
                         type="button"
                         onClick={() => setCompareIds((prev) => prev.filter((x) => x !== id))}
-                        className="text-[#64748B] hover:text-[#E11D48] cursor-pointer"
+                        className="text-[var(--kairo-ink-muted)] hover:text-[#E11D48] cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -504,7 +504,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
 
               {compareIds.length < MAX_COMPARE && (
                 <div className="relative flex-1 min-w-[220px] max-w-sm">
-                  <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-[var(--kairo-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={compareSearch}
@@ -513,10 +513,10 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                       handleLiveSearch(e.target.value, setCompareSuggestions);
                     }}
                     placeholder="เพิ่มหุ้น, ETF, ทอง, BTC, EURUSD..."
-                    className="w-full pl-8 pr-3 py-1.5 rounded-full bg-[#F6F8FB] border border-[#E2E7EE] text-xs font-semibold text-[#111111] placeholder:text-[#94A3B8]"
+                    className="w-full pl-8 pr-3 py-1.5 rounded-full bg-[#F6F8FB] border border-[#E2E7EE] text-xs font-semibold text-[var(--kairo-ink)] placeholder:text-[#94A3B8]"
                   />
                   {compareSuggestions.length > 0 && (
-                    <div className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-2xl bg-white border border-[#E2E7EE] shadow-xl overflow-hidden max-h-72 overflow-y-auto divide-y divide-[#F1F5F9]">
+                    <div className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-2xl bg-[var(--kairo-surface)] border border-[#E2E7EE] shadow-xl overflow-hidden max-h-72 overflow-y-auto divide-y divide-[var(--kairo-border)]">
                       {compareSuggestions.map((s) => {
                         const already = compareIds.includes(s.id);
                         return (
@@ -536,14 +536,14 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                             <div className="flex items-center gap-2 min-w-0">
                               <AssetLogoAvatar asset={s} />
                               <div className="min-w-0">
-                                <div className="font-extrabold text-[#111111] truncate">
+                                <div className="font-extrabold text-[var(--kairo-ink)] truncate">
                                   {formatAssetSymbol(s.symbol, s.category)}
                                 </div>
-                                <div className="text-[10.5px] text-[#64748B] truncate">{s.name}</div>
+                                <div className="text-[10.5px] text-[var(--kairo-ink-muted)] truncate">{s.name}</div>
                               </div>
                             </div>
                             <div className="flex items-center gap-2 shrink-0 tabular-nums">
-                              <span className="font-extrabold text-[#111111]">
+                              <span className="font-extrabold text-[var(--kairo-ink)]">
                                 {formatAssetPrice(s.price, s)}
                               </span>
                               <Plus className="w-3.5 h-3.5 text-[#00A83E]" />
@@ -559,7 +559,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
           </div>
 
           {loadingCompare && compareData.length === 0 ? (
-            <div className="rounded-3xl bg-white border border-[#EAEEF4] py-16 flex items-center justify-center gap-2 text-xs text-[#64748B]">
+            <div className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] py-16 flex items-center justify-center gap-2 text-xs text-[var(--kairo-ink-muted)]">
               <Loader2 className="w-4 h-4 animate-spin text-[#00B843]" />
               <span>กำลังดึงข้อมูลกราฟจริงและวิเคราะห์เปรียบเทียบ...</span>
             </div>
@@ -567,18 +567,18 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
             <>
               {/* True 1:1 Date-Aligned Interactive Normalized % Return Chart */}
               {compareChart && (
-                <div className="rounded-3xl bg-white border border-[#EAEEF4] p-4 sm:p-5 shadow-[0_2px_12px_rgba(17,17,17,0.02)] space-y-3">
+                <div className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] p-4 sm:p-5 shadow-[0_2px_12px_rgba(17,17,17,0.02)] space-y-3">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-sm sm:text-base font-black text-[#111111]">
+                        <h3 className="text-sm sm:text-base font-black text-[var(--kairo-ink)]">
                           กราฟเทียบผลตอบแทนสะสม (%)
                         </h3>
-                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F4F6FA] text-[#475569] tabular-nums">
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[var(--kairo-surface-recessed)] text-[var(--kairo-ink-secondary)] tabular-nums">
                           {compareChart.startLabel} – {compareChart.endLabel}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#64748B] mt-0.5">
+                      <p className="text-[11px] text-[var(--kairo-ink-muted)] mt-0.5">
                         เลื่อนเมาส์หรือแตะบนกราฟเพื่อดูผลตอบแทนเทียบกัน ณ วันนั้น ({compareChart.dates.length} วันทำการ)
                       </p>
                     </div>
@@ -595,7 +595,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                           className={`px-3 py-1 rounded-full text-[11px] font-extrabold cursor-pointer transition-colors ${
                             compareRange === r
                               ? 'bg-[#111111] text-white'
-                              : 'text-[#64748B] hover:text-[#111111]'
+                              : 'text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)]'
                           }`}
                         >
                           {r}
@@ -605,7 +605,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                   </div>
 
                   {/* Interactive Legend Readout (Updates Live on Crosshair Move!) */}
-                  <div className="rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] px-3.5 py-2.5 flex items-center gap-3 flex-wrap text-xs">
+                  <div className="rounded-2xl bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] px-3.5 py-2.5 flex items-center gap-3 flex-wrap text-xs">
                     {compareChart.series.map((s) => {
                       const idx =
                         hoverIdx !== null
@@ -618,10 +618,10 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                             className="w-2.5 h-2.5 rounded-full shrink-0"
                             style={{ backgroundColor: s.color }}
                           />
-                          <span className="text-[#111111]">{s.symbol}</span>
+                          <span className="text-[var(--kairo-ink)]">{s.symbol}</span>
                           {pt && (
                             <>
-                              <span className="text-[11px] font-bold text-[#64748B] tabular-nums">
+                              <span className="text-[11px] font-bold text-[var(--kairo-ink-muted)] tabular-nums">
                                 ({formatAssetPrice(pt.price, s.item)})
                               </span>
                               <span
@@ -636,7 +636,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                         </div>
                       );
                     })}
-                    <span className="text-[11px] font-extrabold text-[#111111] ml-auto tabular-nums">
+                    <span className="text-[11px] font-extrabold text-[var(--kairo-ink)] ml-auto tabular-nums">
                       {hoverIdx !== null && compareChart.dates[hoverIdx]
                         ? `วันที่ ${formatThaiDateFull(compareChart.dates[hoverIdx])}`
                         : `ล่าสุด ${compareChart.endLabel}`}
@@ -787,11 +787,11 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
 
               {/* Visual Return Ranking Leaderboard Bar Chart */}
               {compareChart && compareChart.ranked.length >= 2 && (
-                <div className="rounded-3xl bg-white border border-[#EAEEF4] p-4 sm:p-5 shadow-[0_2px_12px_rgba(17,17,17,0.02)] space-y-3">
+                <div className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] p-4 sm:p-5 shadow-[0_2px_12px_rgba(17,17,17,0.02)] space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <BarChart2 className="w-4 h-4 text-[#00B843]" />
-                      <h3 className="text-xs sm:text-sm font-black text-[#111111]">
+                      <h3 className="text-xs sm:text-sm font-black text-[var(--kairo-ink)]">
                         อันดับผลตอบแทนในช่วง {compareRange} ({compareChart.startLabel} – {compareChart.endLabel})
                       </h3>
                     </div>
@@ -808,8 +808,8 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                         return (
                           <div key={r.id} className="space-y-1">
                             <div className="flex items-center justify-between text-xs tabular-nums">
-                              <div className="flex items-center gap-1.5 font-extrabold text-[#111111] truncate">
-                                <span className="text-[10.5px] font-black text-[#64748B] w-4">
+                              <div className="flex items-center gap-1.5 font-extrabold text-[var(--kairo-ink)] truncate">
+                                <span className="text-[10.5px] font-black text-[var(--kairo-ink-muted)] w-4">
                                   #{rankIdx + 1}
                                 </span>
                                 <span
@@ -870,8 +870,8 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                       key={item.id}
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className={`rounded-3xl bg-white border p-4 sm:p-5 flex flex-col justify-between space-y-4 shadow-[0_2px_12px_rgba(17,17,17,0.03)] ${
-                        isWinner ? 'border-[#5DF591] ring-2 ring-[#5DF591]/30' : 'border-[#EAEEF4]'
+                      className={`rounded-3xl bg-[var(--kairo-surface)] border p-4 sm:p-5 flex flex-col justify-between space-y-4  ${
+                        isWinner ? 'border-[#5DF591] ring-2 ring-[#5DF591]/30' : 'border-[var(--kairo-border)]'
                       }`}
                     >
                       <div className="space-y-3.5">
@@ -885,15 +885,15 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                                   className="w-2.5 h-2.5 rounded-full shrink-0"
                                   style={{ backgroundColor: COMPARE_COLORS[idx % COMPARE_COLORS.length] }}
                                 />
-                                <span className="font-black text-base text-[#111111]">
+                                <span className="font-black text-base text-[var(--kairo-ink)]">
                                   {formatAssetSymbol(item.symbol, item.category)}
                                 </span>
                               </div>
-                              <div className="text-[11px] text-[#64748B] truncate">{item.name}</div>
+                              <div className="text-[11px] text-[var(--kairo-ink-muted)] truncate">{item.name}</div>
                             </div>
                           </div>
                           {isWinner && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#5DF591] text-[#111111] text-[10px] font-black shrink-0">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--kairo-accent)] text-white text-[10px] font-black shrink-0">
                               <Award className="w-3 h-3" />
                               AI เด่นสุด
                             </span>
@@ -902,7 +902,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
 
                         {/* Price */}
                         <div className="flex items-baseline gap-2">
-                          <span className="text-2xl font-black text-[#111111] tabular-nums">
+                          <span className="text-2xl font-black text-[var(--kairo-ink)] tabular-nums">
                             {formatAssetPrice(item.price, item)}
                           </span>
                           <span
@@ -917,7 +917,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                         {/* AI Conviction + 4 Pillars */}
                         <div className="rounded-2xl bg-[#F6F8FB] p-3 space-y-2">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="font-extrabold text-[#111111] inline-flex items-center gap-1">
+                            <span className="font-extrabold text-[var(--kairo-ink)] inline-flex items-center gap-1">
                               <Sparkles className="w-3.5 h-3.5 text-[#00A83E]" />
                               AI Score
                             </span>
@@ -934,11 +934,11 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                                 { l: 'ข่าว/สถาบัน', v: aiReport.factorScores.sentiment },
                               ].map((f) => (
                                 <div key={f.l}>
-                                  <div className="flex justify-between font-bold text-[#64748B]">
+                                  <div className="flex justify-between font-bold text-[var(--kairo-ink-muted)]">
                                     <span>{f.l}</span>
-                                    <span className="text-[#111111] tabular-nums">{f.v}</span>
+                                    <span className="text-[var(--kairo-ink)] tabular-nums">{f.v}</span>
                                   </div>
-                                  <div className="h-1 bg-[#E2E7EE] rounded-full mt-0.5 overflow-hidden">
+                                  <div className="h-1 bg-[var(--kairo-svg-track)] rounded-full mt-0.5 overflow-hidden">
                                     <div
                                       className={`h-full rounded-full ${
                                         f.v >= 70 ? 'bg-[#00C853]' : f.v >= 50 ? 'bg-[#F59E0B]' : 'bg-[#E11D48]'
@@ -957,16 +957,16 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                           {isFxOrCommodity ? (
                             <>
                               <div className="py-1.5 flex justify-between">
-                                <span className="text-[#64748B]">แนวโน้มหลัก</span>
-                                <span className="font-extrabold text-[#111111] truncate max-w-[160px]">
+                                <span className="text-[var(--kairo-ink-muted)]">แนวโน้มหลัก</span>
+                                <span className="font-extrabold text-[var(--kairo-ink)] truncate max-w-[160px]">
                                   {item.signal.trendThai}
                                 </span>
                               </div>
                               <div className="py-1.5 flex justify-between">
-                                <span className="text-[#64748B]">
+                                <span className="text-[var(--kairo-ink-muted)]">
                                   {item.category === 'FOREX' ? 'ความผันผวน (ATR Pips)' : 'ความผันผวน (ATR)'}
                                 </span>
-                                <span className="font-extrabold text-[#111111] tabular-nums">
+                                <span className="font-extrabold text-[var(--kairo-ink)] tabular-nums">
                                   {item.category === 'FOREX'
                                     ? `~${Math.round(
                                         (item.signal.atr14 || 0) /
@@ -976,8 +976,8 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                                 </span>
                               </div>
                               <div className="py-1.5 flex justify-between">
-                                <span className="text-[#64748B]">กรอบ 52 สัปดาห์</span>
-                                <span className="font-extrabold text-[#111111] tabular-nums">
+                                <span className="text-[var(--kairo-ink-muted)]">กรอบ 52 สัปดาห์</span>
+                                <span className="font-extrabold text-[var(--kairo-ink)] tabular-nums">
                                   {item.low52w && item.high52w
                                     ? `${formatAssetPrice(item.low52w, item)} – ${formatAssetPrice(
                                         item.high52w,
@@ -990,22 +990,22 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                           ) : (
                             <>
                               <div className="py-1.5 flex justify-between">
-                                <span className="text-[#64748B]">P/E Ratio</span>
-                                <span className="font-extrabold text-[#111111] tabular-nums">
+                                <span className="text-[var(--kairo-ink-muted)]">P/E Ratio</span>
+                                <span className="font-extrabold text-[var(--kairo-ink)] tabular-nums">
                                   {item.peRatio ? `${item.peRatio.toFixed(1)}x` : '-'}
                                 </span>
                               </div>
                               <div className="py-1.5 flex justify-between">
-                                <span className="text-[#64748B]">เงินปันผล (Yield)</span>
-                                <span className="font-extrabold text-[#111111] tabular-nums">
+                                <span className="text-[var(--kairo-ink-muted)]">เงินปันผล (Yield)</span>
+                                <span className="font-extrabold text-[var(--kairo-ink)] tabular-nums">
                                   {item.divYield ? `${item.divYield.toFixed(2)}%` : '-'}
                                 </span>
                               </div>
                               <div className="py-1.5 flex justify-between">
-                                <span className="text-[#64748B]">เป้านักวิเคราะห์ 1 ปี</span>
+                                <span className="text-[var(--kairo-ink-muted)]">เป้านักวิเคราะห์ 1 ปี</span>
                                 <span
                                   className={`font-extrabold tabular-nums ${
-                                    upside !== null && upside >= 0 ? 'text-[#00A83E]' : 'text-[#64748B]'
+                                    upside !== null && upside >= 0 ? 'text-[#00A83E]' : 'text-[var(--kairo-ink-muted)]'
                                   }`}
                                 >
                                   {upside !== null ? `${upside >= 0 ? '+' : ''}${upside.toFixed(1)}%` : '-'}
@@ -1014,8 +1014,8 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                             </>
                           )}
                           <div className="py-1.5 flex justify-between">
-                            <span className="text-[#64748B]">RSI(14) • R:R</span>
-                            <span className="font-extrabold text-[#111111] tabular-nums">
+                            <span className="text-[var(--kairo-ink-muted)]">RSI(14) • R:R</span>
+                            <span className="font-extrabold text-[var(--kairo-ink)] tabular-nums">
                               {item.signal.rsi14} • {item.signal.riskReward}x
                             </span>
                           </div>
@@ -1045,7 +1045,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
       {subTab === 'DCA' && (
         <div className="space-y-4">
           {/* DCA Controls Card */}
-          <div className="rounded-3xl bg-white border border-[#EAEEF4] p-4 sm:p-5 space-y-4 shadow-[0_2px_12px_rgba(17,17,17,0.02)]">
+          <div className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] p-4 sm:p-5 space-y-4 shadow-[0_2px_12px_rgba(17,17,17,0.02)]">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-1.5 flex-wrap">
                 {DCA_PRESETS.map((p) => (
@@ -1055,8 +1055,8 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                     onClick={() => setDcaId(p.id)}
                     className={`px-3 py-1.5 rounded-full text-xs font-extrabold cursor-pointer transition-all ${
                       dcaId === p.id
-                        ? 'bg-[#5DF591] text-[#111111]'
-                        : 'bg-[#F6F8FB] hover:bg-[#EAEFF5] text-[#475569] border border-[#E5EAF0]'
+                        ? 'bg-[var(--kairo-accent)] text-white'
+                        : 'bg-[#F6F8FB] hover:bg-[#EAEFF5] text-[var(--kairo-ink-secondary)] border border-[var(--kairo-border)]'
                     }`}
                   >
                     {p.label}
@@ -1065,7 +1065,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
               </div>
 
               <div className="relative min-w-[200px] flex-1 max-w-xs">
-                <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-[var(--kairo-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={dcaSearch}
@@ -1074,10 +1074,10 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                     handleLiveSearch(e.target.value, setDcaSuggestions);
                   }}
                   placeholder="ค้นหาหุ้น/ETF/ทองที่อยากลองออม..."
-                  className="w-full pl-8 pr-3 py-1.5 rounded-full bg-[#F6F8FB] border border-[#E2E7EE] text-xs font-semibold text-[#111111] placeholder:text-[#94A3B8]"
+                  className="w-full pl-8 pr-3 py-1.5 rounded-full bg-[#F6F8FB] border border-[#E2E7EE] text-xs font-semibold text-[var(--kairo-ink)] placeholder:text-[#94A3B8]"
                 />
                 {dcaSuggestions.length > 0 && (
-                  <div className="absolute left-0 right-0 top-full mt-1.5 z-30 rounded-2xl bg-white border border-[#E2E7EE] shadow-lg overflow-hidden divide-y divide-[#F1F5F9]">
+                  <div className="absolute left-0 right-0 top-full mt-1.5 z-30 rounded-2xl bg-[var(--kairo-surface)] border border-[#E2E7EE] shadow-lg overflow-hidden divide-y divide-[var(--kairo-border)]">
                     {dcaSuggestions.map((s) => (
                       <button
                         key={s.id}
@@ -1090,8 +1090,8 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                         className="w-full px-3.5 py-2 text-left hover:bg-[#F6F8FB] flex items-center justify-between text-xs cursor-pointer"
                       >
                         <div className="truncate">
-                          <span className="font-extrabold text-[#111111]">{s.symbol}</span>
-                          <span className="text-[#64748B] ml-1.5">{s.name}</span>
+                          <span className="font-extrabold text-[var(--kairo-ink)]">{s.symbol}</span>
+                          <span className="text-[var(--kairo-ink-muted)] ml-1.5">{s.name}</span>
                         </div>
                         <span className="text-[10px] font-bold text-[#00A83E]">เลือก</span>
                       </button>
@@ -1103,7 +1103,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#F1F4F8]">
               <div>
-                <label className="text-[11px] font-bold text-[#64748B] flex items-center gap-1 mb-1.5">
+                <label className="text-[11px] font-bold text-[var(--kairo-ink-muted)] flex items-center gap-1 mb-1.5">
                   <Coins className="w-3.5 h-3.5 text-[#00A83E]" />
                   เงินออมต่อเดือน (บาท)
                 </label>
@@ -1116,7 +1116,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                       className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold cursor-pointer ${
                         dcaMonthly === amt
                           ? 'bg-[#111111] text-white'
-                          : 'bg-[#F6F8FB] text-[#475569] border border-[#E5EAF0]'
+                          : 'bg-[#F6F8FB] text-[var(--kairo-ink-secondary)] border border-[var(--kairo-border)]'
                       }`}
                     >
                       ฿{amt.toLocaleString()}
@@ -1128,13 +1128,13 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                     step={500}
                     value={dcaMonthly}
                     onChange={(e) => setDcaMonthly(Math.max(500, Number(e.target.value) || 500))}
-                    className="w-24 px-3 py-1 rounded-full bg-[#F6F8FB] border border-[#DCE3EC] text-xs font-extrabold text-[#111111] tabular-nums"
+                    className="w-24 px-3 py-1 rounded-full bg-[#F6F8FB] border border-[#DCE3EC] text-xs font-extrabold text-[var(--kairo-ink)] tabular-nums"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-[#64748B] flex items-center gap-1 mb-1.5">
+                <label className="text-[11px] font-bold text-[var(--kairo-ink-muted)] flex items-center gap-1 mb-1.5">
                   <Calendar className="w-3.5 h-3.5 text-[#00A83E]" />
                   ระยะเวลาย้อนหลัง (ข้อมูลราคาจริงรายเดือน)
                 </label>
@@ -1147,7 +1147,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                       className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold cursor-pointer ${
                         dcaYears === y
                           ? 'bg-[#111111] text-white'
-                          : 'bg-[#F6F8FB] text-[#475569] border border-[#E5EAF0]'
+                          : 'bg-[#F6F8FB] text-[var(--kairo-ink-secondary)] border border-[var(--kairo-border)]'
                       }`}
                     >
                       {y} ปี
@@ -1159,7 +1159,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
           </div>
 
           {loadingDca && !dcaResult ? (
-            <div className="rounded-3xl bg-white border border-[#EAEEF4] py-16 flex items-center justify-center gap-2 text-xs text-[#64748B]">
+            <div className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] py-16 flex items-center justify-center gap-2 text-xs text-[var(--kairo-ink-muted)]">
               <Loader2 className="w-4 h-4 animate-spin text-[#00B843]" />
               <span>กำลังจำลองการออม DCA จากราคาปิดรายเดือนย้อนหลังจริง...</span>
             </div>
@@ -1167,18 +1167,18 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
             <div className="space-y-4">
               {/* 4 Clean KPI Cards */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <div className="rounded-3xl bg-white border border-[#EAEEF4] p-4">
-                  <div className="text-[11px] font-bold text-[#64748B]">
+                <div className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] p-4">
+                  <div className="text-[11px] font-bold text-[var(--kairo-ink-muted)]">
                     เงินต้นออมสะสม ({dcaResult.monthsCount} เดือน)
                   </div>
-                  <div className="text-xl font-black text-[#111111] mt-1 tabular-nums">
+                  <div className="text-xl font-black text-[var(--kairo-ink)] mt-1 tabular-nums">
                     ฿{dcaResult.totalInvestedTHB.toLocaleString()}
                   </div>
                 </div>
 
-                <div className="rounded-3xl bg-white border border-[#EAEEF4] p-4">
-                  <div className="text-[11px] font-bold text-[#64748B]">มูลค่าพอร์ตปัจจุบัน</div>
-                  <div className="text-xl font-black text-[#111111] mt-1 tabular-nums">
+                <div className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] p-4">
+                  <div className="text-[11px] font-bold text-[var(--kairo-ink-muted)]">มูลค่าพอร์ตปัจจุบัน</div>
+                  <div className="text-xl font-black text-[var(--kairo-ink)] mt-1 tabular-nums">
                     ฿{dcaResult.finalValueTHB.toLocaleString()}
                   </div>
                 </div>
@@ -1186,11 +1186,11 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                 <div
                   className={`rounded-3xl border p-4 ${
                     dcaResult.totalProfitTHB >= 0
-                      ? 'bg-[#EEFCF3] border-[#BBF7D0]'
+                      ? 'bg-[#0F9670]/10 border-[#0F9670]/28'
                       : 'bg-[#FFF0F2] border-[#FECDD3]'
                   }`}
                 >
-                  <div className="text-[11px] font-bold text-[#475569]">กำไร / ขาดทุนจริง</div>
+                  <div className="text-[11px] font-bold text-[var(--kairo-ink-secondary)]">กำไร / ขาดทุนจริง</div>
                   <div
                     className={`text-xl font-black mt-1 tabular-nums ${
                       dcaResult.totalProfitTHB >= 0 ? 'text-[#008531]' : 'text-[#E11D48]'
@@ -1208,14 +1208,14 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                   </div>
                 </div>
 
-                <div className="rounded-3xl bg-white border border-[#EAEEF4] p-4">
-                  <div className="text-[11px] font-bold text-[#64748B]">
+                <div className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] p-4">
+                  <div className="text-[11px] font-bold text-[var(--kairo-ink-muted)]">
                     จำนวนหน่วย & ต้นทุนเฉลี่ย
                   </div>
-                  <div className="text-lg font-black text-[#111111] mt-1 tabular-nums">
+                  <div className="text-lg font-black text-[var(--kairo-ink)] mt-1 tabular-nums">
                     {formatShares(dcaResult.totalShares)} หน่วย
                   </div>
-                  <div className="text-[11px] font-semibold text-[#64748B] tabular-nums">
+                  <div className="text-[11px] font-semibold text-[var(--kairo-ink-muted)] tabular-nums">
                     ทุนเฉลี่ย {formatAssetPrice(dcaResult.avgCostNative, dcaResult.item)} (ล่าสุด{' '}
                     {formatAssetPrice(dcaResult.currentPrice, dcaResult.item)})
                   </div>
@@ -1224,15 +1224,15 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
 
               {/* True 1:1 Interactive DCA Growth Chart with Dates & Y-Axis */}
               {dcaResult.series.length >= 2 && (
-                <div className="rounded-3xl bg-white border border-[#EAEEF4] p-4 sm:p-5 shadow-[0_2px_12px_rgba(17,17,17,0.02)] space-y-3">
+                <div className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] p-4 sm:p-5 shadow-[0_2px_12px_rgba(17,17,17,0.02)] space-y-3">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2.5">
                       <AssetLogoAvatar asset={dcaResult.item} />
                       <div>
-                        <div className="text-sm font-black text-[#111111]">
+                        <div className="text-sm font-black text-[var(--kairo-ink)]">
                           กราฟเติบโต DCA: {formatAssetSymbol(dcaResult.item.symbol, dcaResult.item.category)} ({dcaResult.years} ปี)
                         </div>
-                        <div className="text-[11px] text-[#64748B]">
+                        <div className="text-[11px] text-[var(--kairo-ink-muted)]">
                           เส้นเขียว = มูลค่าพอร์ตจริง • เส้นประ = เงินต้นสะสม • Max Drawdown{' '}
                           <span className="text-[#E11D48] font-bold">
                             {dcaResult.maxDrawdownPct.toFixed(1)}%
@@ -1244,7 +1244,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                     <button
                       type="button"
                       onClick={() => onSelectAsset(dcaResult.item)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F6F8FB] hover:bg-[#EAEFF5] border border-[#E2E7EE] text-xs font-extrabold text-[#111111] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F6F8FB] hover:bg-[#EAEFF5] border border-[#E2E7EE] text-xs font-extrabold text-[var(--kairo-ink)] cursor-pointer"
                     >
                       <span>ดูรายละเอียด {dcaResult.item.symbol}</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
@@ -1258,11 +1258,11 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ onSelectAsset }) => {
                         ? dcaResult.series[dcaHoverIdx]
                         : dcaResult.series[dcaResult.series.length - 1];
                     return (
-                      <div className="flex items-center gap-4 flex-wrap text-xs bg-[#FAFBFD] border border-[#EAEEF4] rounded-2xl px-3.5 py-2 tabular-nums">
-                        <span className="font-bold text-[#64748B]">
+                      <div className="flex items-center gap-4 flex-wrap text-xs bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] rounded-2xl px-3.5 py-2 tabular-nums">
+                        <span className="font-bold text-[var(--kairo-ink-muted)]">
                           วันที่ {formatThaiDateFull(pt.dateStr)}
                         </span>
-                        <span className="font-extrabold text-[#111111]">
+                        <span className="font-extrabold text-[var(--kairo-ink)]">
                           เงินต้น {formatCurrency(pt.investedTHB, 'THB', 0, 0)}
                         </span>
                         <span className="font-extrabold text-[#008531]">

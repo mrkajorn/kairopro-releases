@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import { formatAssetPrice, formatCurrency, getForexPipSize } from '../utils/format';
 import { isLeveragedFxInstrument } from '../engine/forexAiEngine';
+import { KAIRO_EASE_CINEMATIC } from '../utils/motion';
 import {
   DividendPayoutRow,
   QuarterlyEpsRow,
@@ -21,16 +23,40 @@ export const MiniScoreRing: React.FC<{
   const r = (size - strokeWidth) / 2;
   const circ = 2 * Math.PI * r;
   const offset = circ - (clamped / 100) * circ;
-  const color = clamped >= 65 ? '#00C853' : clamped >= 48 ? '#F59E0B' : '#EB3B5A';
+  const tier = clamped >= 65 ? 'high' : clamped >= 48 ? 'mid' : 'low';
+  const gradId = `kairo-score-${tier}-${size}`;
+  const stops =
+    tier === 'high'
+      ? ['#30C596', '#0F9670']
+      : tier === 'mid'
+      ? ['#E5AF52', '#B47415']
+      : ['#EB6B80', '#C83E56'];
+  const glowColor =
+    tier === 'high'
+      ? 'rgba(15, 150, 112, 0.28)'
+      : tier === 'mid'
+      ? 'rgba(180, 116, 21, 0.24)'
+      : 'rgba(200, 62, 86, 0.26)';
   const fontSize = size <= 28 ? 'text-[10px]' : size <= 36 ? 'text-[11px]' : 'text-xs';
 
   return (
     <div
-      className="relative inline-flex items-center justify-center shrink-0"
+      className="relative inline-flex items-center justify-center shrink-0 rounded-full"
       style={{ width: size, height: size }}
-      title={`คะแนน AI ${clamped}/100`}
+      title={`คะแนนความเชื่อมั่น ${clamped}/100`}
     >
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90 block">
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        className="-rotate-90 block overflow-visible"
+      >
+        <defs>
+          <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor={stops[0]} />
+            <stop offset="100%" stopColor={stops[1]} />
+          </linearGradient>
+        </defs>
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -39,19 +65,22 @@ export const MiniScoreRing: React.FC<{
           stroke="var(--kairo-svg-track)"
           strokeWidth={strokeWidth}
         />
-        <circle
+        <motion.circle
           cx={size / 2}
           cy={size / 2}
           r={r}
           fill="none"
-          stroke={color}
+          stroke={`url(#${gradId})`}
           strokeWidth={strokeWidth}
           strokeDasharray={circ}
-          strokeDashoffset={offset}
+          initial={{ strokeDashoffset: circ }}
+          animate={{ strokeDashoffset: offset }}
+          transition={{ duration: 0.6, ease: KAIRO_EASE_CINEMATIC }}
           strokeLinecap="round"
+          style={{ filter: `drop-shadow(0 0 4px ${glowColor})` }}
         />
       </svg>
-      <span className={`absolute ${fontSize} font-black text-[#111111] tabular-nums leading-none`}>
+      <span className={`absolute ${fontSize} font-black text-[var(--kairo-ink)] tabular-nums leading-none`}>
         {clamped}
       </span>
     </div>
@@ -219,63 +248,126 @@ export const TradeRangeTrackSVG: React.FC<{
 
   const inEntryZone = currentPrice >= eMin && currentPrice <= eMax;
 
+  const hitTp1 = isShort ? currentPrice <= tp1 : currentPrice >= tp1;
+  const breachedSl = isShort ? currentPrice >= stopLoss : currentPrice <= stopLoss;
+
+  // Precision Instrument Vernier Scale (Compact Mode — for Pro Screener Table & Open-Canvas Grid)
   if (compact) {
+    const VERNIER_TICKS = [6, 15, 24, 34, 41, 48, 59, 71, 82, 94];
+    const needleColor =
+      tickFlash === 'UP'
+        ? '#0F9670'
+        : tickFlash === 'DOWN'
+        ? '#C83E56'
+        : breachedSl
+        ? '#C83E56'
+        : hitTp1
+        ? '#0F9670'
+        : 'var(--kairo-ink)';
+
     return (
       <div
-        className="relative h-5 w-full flex items-center select-none"
+        className="relative h-6 w-full flex items-center select-none"
         title={`SL ${formatAssetPrice(stopLoss, asset)} • โซนเข้า ${formatAssetPrice(eMin, asset)}–${formatAssetPrice(eMax, asset)} • เป้า TP1 ${formatAssetPrice(tp1, asset)}`}
       >
-        <div className="w-full h-2.5 rounded-full bg-[#E8EDF3] relative overflow-visible">
-          {/* 3-Color Track: Red Risk (Left) | Yellow Entry Zone (Center, always distinct) | Green Target (Right) */}
+        <div className="w-full h-[3px] rounded-full bg-[var(--kairo-svg-track)] relative overflow-visible">
+          {/* Risk hairline wash (SL -> Entry Lo) */}
           <div
-            className="absolute top-0 left-0 h-full rounded-l-full bg-[#FECDD3]/80"
-            style={{ width: `${E_LO_PCT}%` }}
+            className="absolute top-0 left-0 h-full rounded-l-full bg-[#C83E56]/35 dark:bg-[#EB6B80]/35"
+            style={{ left: `${SL_PCT}%`, width: `${E_LO_PCT - SL_PCT}%` }}
           />
+          {/* Reward hairline wash (Entry Hi -> TP1) */}
           <div
-            className="absolute top-0 right-0 h-full rounded-r-full bg-[#BBF7D0]/80"
-            style={{ left: `${E_HI_PCT}%` }}
+            className="absolute top-0 h-full rounded-r-full bg-[#0F9670]/35 dark:bg-[#30C596]/35"
+            style={{ left: `${E_HI_PCT}%`, width: `${TP1_PCT - E_HI_PCT}%` }}
           />
-          {/* Active Dynamic Fill from Entry Center -> Live Price (only when active ENTRY or inside entry zone) */}
-          {(action !== 'WAIT' || inEntryZone) && (
-            <div
-              className={`absolute top-0 h-full rounded-full transition-all duration-500 ease-out ${
-                inEntryZone
-                  ? 'bg-gradient-to-r from-[#FACC15] to-[#EAB308]'
-                  : isProfitSide
-                  ? 'bg-gradient-to-r from-[#4ADE80] to-[#00B843]'
-                  : 'bg-gradient-to-l from-[#FB7185] to-[#E11D48]'
+
+          {/* Engraved Vernier Micro Graduations */}
+          {VERNIER_TICKS.map((t) => (
+            <span
+              key={t}
+              style={{ left: `${t}%` }}
+              className={`pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-px ${
+                t === SL_PCT || t === TP1_PCT
+                  ? 'h-2.5 bg-[var(--kairo-ink-subtle)]/75'
+                  : t === E_LO_PCT || t === E_HI_PCT
+                  ? 'h-3 bg-[#B47415]/80 dark:bg-[#E5AF52]/80'
+                  : 'h-1.5 bg-[var(--kairo-border-strong)]'
               }`}
+            />
+          ))}
+
+          {/* Caliper Entry Zone Bracket (Translucent Sand Wash + Precision Vertical Calipers) */}
+          <div
+            className={`absolute top-1/2 -translate-y-1/2 h-2.5 z-10 rounded-[2px] border-x-[1.5px] transition-colors duration-300 ${
+              inEntryZone
+                ? 'bg-[#B47415]/28 dark:bg-[#E5AF52]/30 border-[#B47415] dark:border-[#E5AF52]'
+                : 'bg-[#B47415]/16 dark:bg-[#E5AF52]/18 border-[#B47415]/75 dark:border-[#E5AF52]/75'
+            }`}
+            style={{ left: `${E_LO_PCT}%`, width: `${E_HI_PCT - E_LO_PCT}%` }}
+          />
+
+          {/* Active Precision Momentum Beam from Entry Anchor -> Live Price */}
+          {(action !== 'WAIT' || inEntryZone || hitTp1 || breachedSl) && (
+            <div
+              className="absolute top-1/2 -translate-y-1/2 h-[4px] rounded-full transition-all duration-500 ease-out"
               style={{
                 left: `${Math.min(anchorX, curX)}%`,
                 width: `${Math.max(1.5, Math.abs(curX - anchorX))}%`,
+                backgroundColor: breachedSl
+                  ? 'var(--kairo-loss)'
+                  : inEntryZone
+                  ? 'var(--kairo-caution)'
+                  : isProfitSide
+                  ? 'var(--kairo-profit)'
+                  : 'var(--kairo-loss)',
               }}
             />
           )}
-          {/* Crisp Yellow Entry Zone Pill */}
-          <div
-            className="absolute top-[-1px] h-[12px] z-10 rounded-full bg-[#FDE047] border border-[#CA8A04]/80 shadow-2xs"
-            style={{ left: `${E_LO_PCT}%`, width: `${E_HI_PCT - E_LO_PCT}%` }}
-          />
-          {/* Sleek Gliding Vertical Slider Handle */}
+
+          {/* SL & TP1 Precision Endpoint Markers */}
           <span
-            style={{ left: `${curX}%` }}
-            className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-2 h-4.5 rounded-full border border-white shadow-sm transition-[left,background-color] duration-500 ease-out ${
-              tickFlash === 'UP'
-                ? 'bg-[#00A83E]'
-                : tickFlash === 'DOWN'
-                ? 'bg-[#E11D48]'
-                : 'bg-[#111111]'
+            style={{ left: `${SL_PCT}%` }}
+            className={`pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-1.5 h-1.5 rounded-full ${
+              breachedSl ? 'bg-[#C83E56] ring-3 ring-[#C83E56]/30' : 'bg-[#C83E56]/80 dark:bg-[#EB6B80]/80'
             }`}
           />
+          <span
+            style={{ left: `${TP1_PCT}%` }}
+            className={`pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-1.5 h-1.5 rounded-full ${
+              hitTp1 ? 'bg-[#0F9670] ring-3 ring-[#0F9670]/30' : 'bg-[#0F9670]/80 dark:bg-[#30C596]/80'
+            }`}
+          />
+
+          {/* Live Price Vernier Needle + Single Tick Ripple on Real Price Movement */}
+          <span
+            style={{ left: `${curX}%` }}
+            className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 transition-[left] duration-500 ease-out"
+          >
+            {tickFlash && (
+              <span
+                key={`rip-${currentPrice}`}
+                className="kairo-tick-ripple absolute top-1/2 left-1/2 w-3 h-3 rounded-full border"
+                style={{
+                  borderColor: tickFlash === 'UP' ? 'var(--kairo-profit)' : 'var(--kairo-loss)',
+                }}
+              />
+            )}
+            <span
+              className="block w-[2.5px] h-4.5 rounded-full shadow-2xs transition-colors duration-300"
+              style={{ backgroundColor: needleColor }}
+            />
+            <span
+              className="block w-1.5 h-1.5 rotate-45 -mt-[21px] -ml-[1.75px] rounded-[1px] transition-colors duration-300"
+              style={{ backgroundColor: needleColor }}
+            />
+          </span>
         </div>
       </div>
     );
   }
 
-  // Live Position-vs-Plan Status Label
-  const hitTp1 = isShort ? currentPrice <= tp1 : currentPrice >= tp1;
-  const breachedSl = isShort ? currentPrice >= stopLoss : currentPrice <= stopLoss;
-
+  // Live Position-vs-Plan Status Label (zero emoji icons)
   const progressToTp1Pct = (() => {
     const den = toAxis(tp1) - toAxis(eMid);
     if (Math.abs(den) < 1e-9) return 0;
@@ -283,9 +375,9 @@ export const TradeRangeTrackSVG: React.FC<{
   })();
 
   const zoneStatusThai = breachedSl
-    ? '⚠ ทะลุจุดตัดขาดทุน SL'
+    ? 'ทะลุจุดตัดขาดทุน SL'
     : hitTp1
-    ? '🎯 ถึงเป้าหมาย TP1 แล้ว!'
+    ? 'ถึงเป้าหมาย TP1 แล้ว'
     : inEntryZone
     ? isShort
       ? 'อยู่ในโซนเข้า SELL'
@@ -346,32 +438,32 @@ export const TradeRangeTrackSVG: React.FC<{
     }
     if (scrubPct !== null) {
       const pAt = priceFromPct(scrubPct);
-      const simRisk = Math.max(1e-9, Math.abs(pAt - stopLoss));
+      const rawRisk = isShort ? stopLoss - pAt : pAt - stopLoss;
       const simReward = Math.max(0, isShort ? pAt - tp1 : tp1 - pAt);
-      const simRr = (simReward / simRisk).toFixed(2);
+      const simRr = rawRisk > 1e-6 ? Math.min(99.9, simReward / rawRisk).toFixed(2) : '0.00';
       return `จุดชี้ ${formatAssetPrice(pAt, asset)} • R:R ${simRr}x`;
     }
     return null;
   })();
 
   return (
-    <div className="space-y-2.5 py-1 select-none">
+    <div className="space-y-3 py-1 select-none">
       {/* Clean Top Row: Live Price + Status + 1-Click Zoom Switcher */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="inline-flex items-center gap-1.5 text-xs font-black text-[#111111] tabular-nums">
+          <div className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--kairo-ink)] tabular-nums">
             {isLiveMarket && (
               <span className="relative flex h-2 w-2 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#00C853] opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#00C853]" />
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
               </span>
             )}
             <span
               className={`transition-colors duration-300 ${
                 tickFlash === 'UP'
-                  ? 'text-[#00A83E]'
+                  ? 'text-emerald-600 dark:text-emerald-400'
                   : tickFlash === 'DOWN'
-                  ? 'text-[#E11D48]'
+                  ? 'text-rose-600 dark:text-rose-400'
                   : ''
               }`}
             >
@@ -380,7 +472,7 @@ export const TradeRangeTrackSVG: React.FC<{
             {tickFlash && (
               <span
                 className={`text-[10px] ${
-                  tickFlash === 'UP' ? 'text-[#00A83E]' : 'text-[#E11D48]'
+                  tickFlash === 'UP' ? 'text-emerald-500' : 'text-rose-500'
                 }`}
               >
                 {tickFlash === 'UP' ? '▲' : '▼'}
@@ -388,12 +480,12 @@ export const TradeRangeTrackSVG: React.FC<{
             )}
           </div>
           <span
-            className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold truncate ${
+            className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold truncate border ${
               breachedSl
-                ? 'bg-[#FFF0F2] text-[#E11D48]'
+                ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400 border-rose-500/25'
                 : hitTp1 || inEntryZone || progressToTp1Pct > 0
-                ? 'bg-[#E8FBF0] text-[#009939]'
-                : 'bg-[#FFF9EB] text-[#B45309]'
+                ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/25'
+                : 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/25'
             }`}
           >
             {isLiveZoom
@@ -406,14 +498,14 @@ export const TradeRangeTrackSVG: React.FC<{
           </span>
         </div>
 
-        <div className="inline-flex p-0.5 rounded-full bg-[#F1F4F8] border border-[#E5EAF0] text-[10px] font-extrabold shrink-0">
+        <div className="inline-flex p-0.5 rounded-full kairo-recessed text-[10px] font-extrabold shrink-0">
           <button
             type="button"
             onClick={() => setViewMode('PLAN')}
-            className={`px-2 py-0.5 rounded-full transition cursor-pointer ${
+            className={`px-2.5 py-0.5 rounded-full transition cursor-pointer ${
               viewMode === 'PLAN'
-                ? 'bg-white text-[#111111] shadow-2xs'
-                : 'text-[#64748B] hover:text-[#111111]'
+                ? 'bg-[var(--kairo-surface)] text-[var(--kairo-ink)] shadow-xs'
+                : 'text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)]'
             }`}
           >
             ภาพรวม
@@ -424,10 +516,10 @@ export const TradeRangeTrackSVG: React.FC<{
               watchBaseRef.current = currentPrice;
               setViewMode('LIVE');
             }}
-            className={`px-2 py-0.5 rounded-full transition cursor-pointer ${
+            className={`px-2.5 py-0.5 rounded-full transition cursor-pointer ${
               viewMode === 'LIVE'
-                ? 'bg-white text-[#111111] shadow-2xs'
-                : 'text-[#64748B] hover:text-[#111111]'
+                ? 'bg-[var(--kairo-surface)] text-[var(--kairo-ink)] shadow-xs'
+                : 'text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)]'
             }`}
           >
             วิ่งสด Tick
@@ -435,7 +527,7 @@ export const TradeRangeTrackSVG: React.FC<{
         </div>
       </div>
 
-      {/* Clean Calm Progress Track: SL (Left) <- Entry (Center) -> TP1 (Right) */}
+      {/* Precision Instrument Vernier Track: SL (Left) <- Entry (Center) -> TP1 (Right) */}
       <div
         ref={railRef}
         onMouseMove={(e) => handleScrubClientX(e.clientX)}
@@ -446,37 +538,47 @@ export const TradeRangeTrackSVG: React.FC<{
           setScrubPct(null);
           setActiveMarker(null);
         }}
-        className="relative h-7 w-full flex items-center cursor-crosshair touch-none"
+        className="relative h-9 w-full flex items-center cursor-crosshair touch-none"
       >
-        <div className="w-full h-3.5 rounded-full bg-[#E8EDF3] relative">
+        <div className="w-full h-[4px] rounded-full bg-[var(--kairo-svg-track)] relative overflow-visible">
+          {/* Engraved Vernier Graduations */}
+          {[6, 14, 24, 34, 41, 48, 59, 71, 82, 94].map((t) => (
+            <span
+              key={t}
+              style={{ left: `${t}%` }}
+              className={`pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-px ${
+                t === SL_PCT || t === TP1_PCT
+                  ? 'h-3.5 bg-[var(--kairo-ink-subtle)]/75'
+                  : 'h-2 bg-[var(--kairo-border-strong)]'
+              }`}
+            />
+          ))}
+
           {!isLiveZoom ? (
             <>
-              {/* 3-Color Track: Red Risk (Left) | Yellow Entry Zone (Center) | Green Target (Right) */}
               <div
-                className="absolute top-0 left-0 h-full rounded-l-full bg-[#FECDD3]/80"
-                style={{ width: `${E_LO_PCT}%` }}
+                className="absolute top-0 h-full rounded-l-full bg-[#C83E56]/35 dark:bg-[#EB6B80]/35"
+                style={{ left: `${SL_PCT}%`, width: `${E_LO_PCT - SL_PCT}%` }}
               />
               <div
                 onMouseEnter={() => setActiveMarker('ENTRY')}
                 onClick={() => setActiveMarker((m) => (m === 'ENTRY' ? null : 'ENTRY'))}
-                className="absolute top-0 h-full bg-[#FDE047]/85 border-x-2 border-[#CA8A04]/80 cursor-pointer"
+                className="absolute top-1/2 -translate-y-1/2 h-3.5 z-10 rounded-[3px] bg-[#B47415]/22 dark:bg-[#E5AF52]/24 border-x-2 border-[#B47415] dark:border-[#E5AF52] cursor-pointer"
                 style={{ left: `${E_LO_PCT}%`, width: `${E_HI_PCT - E_LO_PCT}%` }}
               />
               <div
-                className="absolute top-0 right-0 h-full rounded-r-full bg-[#BBF7D0]/80"
-                style={{ left: `${E_HI_PCT}%` }}
+                className="absolute top-0 h-full rounded-r-full bg-[#0F9670]/35 dark:bg-[#30C596]/35"
+                style={{ left: `${E_HI_PCT}%`, width: `${TP1_PCT - E_HI_PCT}%` }}
               />
             </>
           ) : (
             <>
-              {/* In Live Zoom mode: Left half = Risk direction, Right half = Profit direction */}
-              <div className="absolute top-0 left-0 w-1/2 h-full rounded-l-full bg-[#FECDD3]/45" />
-              <div className="absolute top-0 right-0 w-1/2 h-full rounded-r-full bg-[#BBF7D0]/45" />
-              {/* Center start reference tick */}
-              <span className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[1.5px] bg-[#64748B]/45" />
+              <div className="absolute top-0 left-0 w-1/2 h-full rounded-l-full bg-[#C83E56]/28" />
+              <div className="absolute top-0 right-0 w-1/2 h-full rounded-r-full bg-[#0F9670]/28" />
+              <span className="absolute top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2 w-[1.5px] h-4 bg-[var(--kairo-ink-muted)]/60" />
               {rawEHiX > 2 && rawELoX < 98 && (
                 <div
-                  className="absolute top-0 h-full bg-[#FDE047]/80 border-x border-[#CA8A04]/75"
+                  className="absolute top-1/2 -translate-y-1/2 h-3 bg-[#B47415]/25 border-x border-[#B47415]"
                   style={{
                     left: `${Math.max(2, eLoX)}%`,
                     width: `${Math.max(3, Math.min(98, eHiX) - Math.max(2, eLoX))}%`,
@@ -486,37 +588,37 @@ export const TradeRangeTrackSVG: React.FC<{
             </>
           )}
 
-          {/* Active Real-Time Momentum Fill from Anchor -> Live Price */}
+          {/* Active Precision Momentum Hairline from Anchor -> Live Price */}
           <div
-            className={`absolute top-0 h-full rounded-full transition-all duration-300 ease-out ${
-              !isLiveZoom && inEntryZone
-                ? 'bg-gradient-to-r from-[#FACC15] to-[#EAB308]'
-                : isProfitSide
-                ? 'bg-gradient-to-r from-[#FACC15] via-[#4ADE80] to-[#00B843]'
-                : 'bg-gradient-to-l from-[#FACC15] via-[#FB7185] to-[#E11D48]'
-            }`}
+            className="absolute top-1/2 -translate-y-1/2 h-[5px] rounded-full transition-all duration-300 ease-out"
             style={{
               left: `${Math.min(anchorX, curX)}%`,
-              width: `${Math.max(1.5, Math.abs(curX - anchorX))}%`,
+              width: `${Math.max(2, Math.abs(curX - anchorX))}%`,
+              backgroundColor:
+                !isLiveZoom && inEntryZone
+                  ? 'var(--kairo-caution)'
+                  : isProfitSide
+                  ? 'var(--kairo-profit)'
+                  : 'var(--kairo-loss)',
             }}
           />
 
-          {/* Interactive Hover Cursor */}
+          {/* Interactive Hover Crosshair */}
           {scrubPct !== null && (
             <span
               style={{ left: `${scrubPct}%` }}
-              className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-0.5 h-6 bg-[#0284C7]"
+              className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-[1.5px] h-7 bg-[var(--kairo-accent)]"
             />
           )}
 
-          {/* Clean Endpoint Dots (hidden when zoomed off-screen in LIVE mode!) */}
+          {/* Interactive Endpoint Calipers */}
           {rawSlX >= 3 && rawSlX <= 97 && (
             <button
               type="button"
               onMouseEnter={() => setActiveMarker('SL')}
               onClick={() => setActiveMarker((m) => (m === 'SL' ? null : 'SL'))}
               style={{ left: `${slX}%` }}
-              className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-[#EB3B5A] border border-white shadow-2xs cursor-pointer"
+              className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-2.5 h-2.5 rounded-full bg-[#C83E56] dark:bg-[#EB6B80] border border-[var(--kairo-surface)] hover:scale-125 transition-transform cursor-pointer"
               title={`SL ${formatAssetPrice(stopLoss, asset)}`}
             />
           )}
@@ -527,60 +629,85 @@ export const TradeRangeTrackSVG: React.FC<{
               onMouseEnter={() => setActiveMarker('TP1')}
               onClick={() => setActiveMarker((m) => (m === 'TP1' ? null : 'TP1'))}
               style={{ left: `${tp1X}%` }}
-              className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-[#00B843] border border-white shadow-2xs cursor-pointer"
+              className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-2.5 h-2.5 rounded-full bg-[#0F9670] dark:bg-[#30C596] border border-[var(--kairo-surface)] hover:scale-125 transition-transform cursor-pointer"
               title={`TP1 ${formatAssetPrice(tp1, asset)}`}
             />
           )}
 
-          {/* Sleek Gliding Vertical Pill Handle (Replaces chunky black dot!) */}
+          {/* Precision Vernier Live Needle */}
           <span
             style={{ left: `${curX}%` }}
-            className={`pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-6 rounded-full border-2 border-white shadow-md transition-[left,background-color,transform] duration-300 ease-out ${
-              tickFlash === 'UP'
-                ? 'bg-[#00A83E] scale-110'
-                : tickFlash === 'DOWN'
-                ? 'bg-[#E11D48] scale-110'
-                : 'bg-[#111111]'
-            }`}
-          />
+            className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 transition-[left] duration-300 ease-out"
+          >
+            {tickFlash && (
+              <span
+                key={`frip-${currentPrice}`}
+                className="kairo-tick-ripple absolute top-1/2 left-1/2 w-4 h-4 rounded-full border"
+                style={{
+                  borderColor: tickFlash === 'UP' ? 'var(--kairo-profit)' : 'var(--kairo-loss)',
+                }}
+              />
+            )}
+            <span
+              className="block w-[3px] h-6 rounded-full shadow-xs transition-colors duration-300"
+              style={{
+                backgroundColor:
+                  tickFlash === 'UP'
+                    ? 'var(--kairo-profit)'
+                    : tickFlash === 'DOWN'
+                    ? 'var(--kairo-loss)'
+                    : 'var(--kairo-ink)',
+              }}
+            />
+          </span>
         </div>
       </div>
 
       {/* Bottom Clean 3-Anchor Footer OR Interactive Hover Readout */}
       {inspectInfo ? (
-        <div className="flex items-center justify-between text-[10.5px] font-extrabold text-[#0284C7] tabular-nums px-0.5">
+        <div className="flex items-center justify-between text-[10.5px] font-extrabold text-sky-600 dark:text-sky-400 tabular-nums px-0.5">
           <span className="truncate">{inspectInfo}</span>
-          <span className="text-[#94A3B8] text-[10px] shrink-0">R:R คำนวณอัตโนมัติ</span>
+          <span className="text-[var(--kairo-ink-subtle)] text-[10px] shrink-0">R:R คำนวณอัตโนมัติ</span>
         </div>
       ) : isLiveZoom ? (
-        <div className="flex items-center justify-between gap-2 text-[10.5px] font-bold text-[#64748B] tabular-nums">
-          <span className="text-[#E11D48]">← ทิศ SL</span>
+        <div className="flex items-center justify-between gap-2 text-[10.5px] font-bold text-[var(--kairo-ink-muted)] tabular-nums">
+          <span className="text-rose-600 dark:text-rose-400">← ทิศ SL</span>
           <button
             type="button"
             onClick={() => {
               watchBaseRef.current = currentPrice;
             }}
-            className="text-[10px] font-extrabold text-[#111111] hover:text-[#009939] underline decoration-dotted cursor-pointer"
+            className="text-[10px] font-extrabold text-[var(--kairo-ink)] hover:text-emerald-600 dark:hover:text-emerald-400 underline decoration-dotted cursor-pointer"
           >
             ตั้งศูนย์ {formatAssetPrice(watchBase, asset)}
           </button>
-          <span className="text-[#009939]">ทิศกำไร TP1 →</span>
+          <span className="text-emerald-600 dark:text-emerald-400">ทิศกำไร TP1 →</span>
         </div>
       ) : (
         <div className="grid grid-cols-3 gap-1.5 text-[10.5px] font-bold tabular-nums pt-0.5">
           <div className="text-left min-w-0">
-            <span className="block text-[9.5px] text-[#E11D48] font-extrabold">ขาดทุน SL</span>
-            <span className="block text-[#111111] truncate">{formatAssetPrice(stopLoss, asset)}</span>
+            <span className="block text-[9.5px] text-rose-600 dark:text-rose-400 font-extrabold">
+              ขาดทุน SL ({fmtDist(stopLoss)})
+            </span>
+            <span className="block text-[var(--kairo-ink)] font-black truncate">
+              {formatAssetPrice(stopLoss, asset)}
+            </span>
           </div>
           <div className="text-center min-w-0">
-            <span className="block text-[9.5px] text-[#CA8A04] font-extrabold">
+            <span className="block text-[9.5px] text-amber-600 dark:text-amber-400 font-extrabold">
               {isShort ? 'โซนเข้า SELL' : 'โซนเข้าซื้อ'}
             </span>
-            <span className="block text-[#111111] truncate">{formatAssetPrice(eMid, asset)}</span>
+            <span className="block text-[var(--kairo-ink)] font-black truncate">
+              {formatAssetPrice(eMid, asset)}
+            </span>
           </div>
           <div className="text-right min-w-0">
-            <span className="block text-[9.5px] text-[#009939] font-extrabold">เป้ากำไร TP1</span>
-            <span className="block text-[#111111] truncate">{formatAssetPrice(tp1, asset)}</span>
+            <span className="block text-[9.5px] text-emerald-600 dark:text-emerald-400 font-extrabold">
+              เป้า TP1 ({fmtDist(tp1)})
+            </span>
+            <span className="block text-[var(--kairo-ink)] font-black truncate">
+              {formatAssetPrice(tp1, asset)}
+            </span>
           </div>
         </div>
       )}
@@ -621,34 +748,65 @@ export const RsiGaugeSVG: React.FC<{ rsi: number }> = ({ rsi }) => {
 
   return (
     <div className="flex flex-col items-center justify-center w-full">
-      <svg viewBox="0 0 220 118" className="w-full max-w-[225px] h-auto overflow-visible block">
-        {/* Background Arc */}
+      <svg viewBox="0 0 220 120" className="w-full max-w-[230px] h-auto overflow-visible block">
+        <defs>
+          <linearGradient id="kairoRsiOversold" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#10B981" />
+            <stop offset="100%" stopColor="#34D399" />
+          </linearGradient>
+          <linearGradient id="kairoRsiOverbought" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#FB7185" />
+            <stop offset="100%" stopColor="#E11D48" />
+          </linearGradient>
+        </defs>
+        {/* Background Recessed Arc */}
         <path
           d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
           fill="none"
           stroke="var(--kairo-svg-track)"
-          strokeWidth="12"
+          strokeWidth="13"
           strokeLinecap="round"
         />
-        {/* Oversold green arc (0–30) */}
+        {/* Oversold Emerald Arc (0–30) */}
         <path
           d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${x30.toFixed(1)} ${y30.toFixed(1)}`}
           fill="none"
-          stroke="#5DF591"
-          strokeWidth="12"
+          stroke="url(#kairoRsiOversold)"
+          strokeWidth="13"
           strokeLinecap="round"
         />
-        {/* Overbought red arc (70–100) */}
+        {/* Overbought Rose Arc (70–100) */}
         <path
           d={`M ${x70.toFixed(1)} ${y70.toFixed(1)} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
           fill="none"
-          stroke="var(--kairo-svg-rsi-overbought)"
-          strokeWidth="12"
+          stroke="url(#kairoRsiOverbought)"
+          strokeWidth="13"
           strokeLinecap="round"
         />
-        {/* Needle Dot */}
-        <circle cx={nx} cy={ny} r="11" fill={dotColor} fillOpacity="0.16" />
-        <circle cx={nx} cy={ny} r="7.5" fill={dotColor} stroke="var(--kairo-svg-stroke-white)" strokeWidth="3" />
+        {/* Scale labels 30 / 70 */}
+        <text x="58" y="28" fontSize="9.5" fontWeight="800" fill="var(--kairo-svg-text-muted)" textAnchor="middle">
+          30
+        </text>
+        <text x="162" y="28" fontSize="9.5" fontWeight="800" fill="var(--kairo-svg-text-muted)" textAnchor="middle">
+          70
+        </text>
+
+        {/* Animated Needle Beacon */}
+        <motion.g
+          initial={{ opacity: 0, scale: 0.7 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.45, ease: KAIRO_EASE_CINEMATIC }}
+        >
+          <circle cx={nx} cy={ny} r="13" fill={dotColor} fillOpacity="0.18" />
+          <circle
+            cx={nx}
+            cy={ny}
+            r="7.5"
+            fill={dotColor}
+            stroke="var(--kairo-svg-stroke-white)"
+            strokeWidth="3"
+          />
+        </motion.g>
 
         {/* Crisp Centered Value */}
         <text
@@ -664,7 +822,7 @@ export const RsiGaugeSVG: React.FC<{ rsi: number }> = ({ rsi }) => {
         </text>
         <text
           x={cx}
-          y="97"
+          y="98"
           textAnchor="middle"
           fontSize="11.5"
           fontWeight="700"
@@ -777,14 +935,23 @@ export const FourPillarRadarSVG: React.FC<{
       <line x1={cx} y1={cy - maxR} x2={cx} y2={cy + maxR} stroke="var(--kairo-svg-radar-grid)" strokeWidth="1.2" />
       <line x1={cx - maxR} y1={cy} x2={cx + maxR} y2={cy} stroke="var(--kairo-svg-radar-grid)" strokeWidth="1.2" />
 
-      {/* Data Polygon */}
-      <polygon
+      {/* Data Polygon with Dimensional Radial Gradient */}
+      <defs>
+        <radialGradient id="kairoRadarGrad" cx="50%" cy="50%" r="55%">
+          <stop offset="0%" stopColor="#34D399" stopOpacity="0.48" />
+          <stop offset="100%" stopColor="#059669" stopOpacity="0.16" />
+        </radialGradient>
+      </defs>
+      <motion.polygon
         points={poly}
-        fill="#5DF591"
-        fillOpacity="var(--kairo-svg-radar-fill-opacity)"
+        fill="url(#kairoRadarGrad)"
         stroke="var(--kairo-svg-accent)"
         strokeWidth="2.4"
         strokeLinejoin="round"
+        initial={{ opacity: 0, scale: 0.72 }}
+        animate={{ opacity: 1, scale: 1 }}
+        style={{ transformOrigin: `${cx}px ${cy}px` }}
+        transition={{ duration: 0.55, ease: KAIRO_EASE_CINEMATIC }}
       />
 
       {/* Interactive Vertices & Crisp Axis Labels */}
@@ -865,13 +1032,13 @@ export const PriceRangeScaleSVG: React.FC<{
   const thumbX = Math.min(97, Math.max(3, pct));
 
   return (
-    <div className="rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-4 space-y-3">
+    <div className="rounded-2xl kairo-recessed p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-extrabold text-[#111111]">{label}</span>
-        <span className="inline-flex items-center gap-1 text-xs font-black px-2.5 py-0.5 rounded-full bg-white border border-[#E5EAF0] text-[#111111] tabular-nums">
+        <span className="text-xs font-extrabold text-[var(--kairo-ink)]">{label}</span>
+        <span className="inline-flex items-center gap-1 text-xs font-black px-2.5 py-0.5 rounded-full bg-[var(--kairo-surface)] border border-[var(--kairo-border)] text-[var(--kairo-ink)] tabular-nums">
           {Math.round(pct)}%
           {tickFlash && (
-            <span className={tickFlash === 'UP' ? 'text-[#00A83E]' : 'text-[#E11D48]'}>
+            <span className={tickFlash === 'UP' ? 'text-emerald-500' : 'text-rose-500'}>
               {tickFlash === 'UP' ? '▲' : '▼'}
             </span>
           )}
@@ -879,33 +1046,33 @@ export const PriceRangeScaleSVG: React.FC<{
       </div>
 
       <div className="relative h-6 flex items-center">
-        <div className="w-full h-3 rounded-full bg-[#E8EDF3] relative">
+        <div className="w-full h-3 rounded-full bg-[var(--kairo-svg-track)] shadow-[inset_0_1.5px_3px_rgba(15,23,42,0.14)] dark:shadow-[inset_0_1.5px_4px_rgba(0,0,0,0.6)] relative">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-[#5DF591]/80 via-[#FCD34D]/80 to-[#FB7185]/80 transition-all duration-300 ease-out"
+            className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-400 transition-all duration-300 ease-out"
             style={{ width: `${thumbX}%` }}
           />
           <span
             style={{ left: `${thumbX}%` }}
-            className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-5.5 rounded-full border-2 border-white shadow-md transition-[left,background-color] duration-300 ease-out ${
+            className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-5.5 rounded-full border-2 border-white dark:border-slate-950 shadow-md transition-[left,background-color] duration-300 ease-out ${
               tickFlash === 'UP'
-                ? 'bg-[#00A83E]'
+                ? 'bg-emerald-500 ring-4 ring-emerald-500/25'
                 : tickFlash === 'DOWN'
-                ? 'bg-[#E11D48]'
-                : 'bg-[#111111]'
+                ? 'bg-rose-500 ring-4 ring-rose-500/25'
+                : 'bg-[var(--kairo-ink)]'
             }`}
           />
         </div>
       </div>
 
-      <div className="flex items-center justify-between text-xs font-bold text-[#64748B] tabular-nums">
+      <div className="flex items-center justify-between text-xs font-bold text-[var(--kairo-ink-muted)] tabular-nums">
         <span>{formatAssetPrice(low, asset)}</span>
         <span
           className={`font-black transition-colors duration-300 ${
             tickFlash === 'UP'
-              ? 'text-[#00A83E]'
+              ? 'text-emerald-600 dark:text-emerald-400'
               : tickFlash === 'DOWN'
-              ? 'text-[#E11D48]'
-              : 'text-[#111111]'
+              ? 'text-rose-600 dark:text-rose-400'
+              : 'text-[var(--kairo-ink)]'
           }`}
         >
           {formatAssetPrice(current, asset)}
@@ -933,12 +1100,14 @@ export const AnalystTargetSVG: React.FC<{
   const tgtX = toPct(target);
 
   return (
-    <div className="rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-4 space-y-3">
+    <div className="rounded-2xl kairo-recessed p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-extrabold text-[#111111]">เป้าราคานักวิเคราะห์ 1 ปี</span>
+        <span className="text-xs font-extrabold text-[var(--kairo-ink)]">เป้าราคานักวิเคราะห์ 1 ปี</span>
         <span
           className={`text-xs font-black px-2.5 py-0.5 rounded-full tabular-nums ${
-            isUp ? 'bg-[#E8FBF0] text-[#009939]' : 'bg-[#FFF0F2] text-[#E11D48]'
+            isUp
+              ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+              : 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
           }`}
         >
           {isUp ? '+' : ''}
@@ -947,10 +1116,12 @@ export const AnalystTargetSVG: React.FC<{
       </div>
 
       <div className="relative h-6 flex items-center">
-        <div className="w-full h-3 rounded-full bg-[#E8EDF3] relative">
+        <div className="w-full h-3 rounded-full bg-[var(--kairo-svg-track)] shadow-[inset_0_1.5px_3px_rgba(15,23,42,0.14)] dark:shadow-[inset_0_1.5px_4px_rgba(0,0,0,0.6)] relative">
           <div
             className={`absolute top-0 h-full rounded-full transition-all duration-300 ease-out ${
-              isUp ? 'bg-[#00C853]/75' : 'bg-[#EB3B5A]/75'
+              isUp
+                ? 'bg-gradient-to-r from-emerald-400 to-teal-400 shadow-[0_0_10px_rgba(16,185,129,0.4)]'
+                : 'bg-gradient-to-r from-rose-500 to-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.4)]'
             }`}
             style={{
               left: `${Math.min(curX, tgtX)}%`,
@@ -960,21 +1131,21 @@ export const AnalystTargetSVG: React.FC<{
           <span
             title={`ปัจจุบัน ${formatAssetPrice(current, asset)}`}
             style={{ left: `${curX}%` }}
-            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-5.5 rounded-full bg-[#111111] border-2 border-white shadow-md transition-[left] duration-300 ease-out"
+            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-5.5 rounded-full bg-[var(--kairo-ink)] border-2 border-white dark:border-slate-950 shadow-md transition-[left] duration-300 ease-out"
           />
           <span
             title={`เป้า 1 ปี ${formatAssetPrice(target, asset)}`}
             style={{ left: `${tgtX}%` }}
-            className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 border-white shadow-sm ${
-              isUp ? 'bg-[#00C853] ring-4 ring-[#00C853]/18' : 'bg-[#EB3B5A] ring-4 ring-[#EB3B5A]/18'
+            className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 border-white dark:border-slate-950 shadow-sm ${
+              isUp ? 'bg-emerald-500 ring-4 ring-emerald-500/20' : 'bg-rose-500 ring-4 ring-rose-500/20'
             }`}
           />
         </div>
       </div>
 
-      <div className="flex items-center justify-between text-xs font-bold text-[#64748B] tabular-nums">
+      <div className="flex items-center justify-between text-xs font-bold text-[var(--kairo-ink-muted)] tabular-nums">
         <span>ตอนนี้ {formatAssetPrice(current, asset)}</span>
-        <span className={isUp ? 'text-[#009939] font-black' : 'text-[#E11D48] font-black'}>
+        <span className={isUp ? 'text-emerald-600 dark:text-emerald-400 font-black' : 'text-rose-600 dark:text-rose-400 font-black'}>
           เป้า {formatAssetPrice(target, asset)}
         </span>
       </div>
@@ -1009,16 +1180,16 @@ export const TechnicalMatrixSVG: React.FC<{
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
       {/* Left: Center-Zero Moving Average Distance Bars */}
-      <div className="rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-4 space-y-3">
+      <div className="rounded-2xl kairo-recessed p-4 space-y-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-extrabold text-[#111111]">ระยะเทียบเส้นค่าเฉลี่ย</span>
+          <span className="text-xs font-extrabold text-[var(--kairo-ink)]">ระยะเทียบเส้นค่าเฉลี่ย</span>
           <span
             className={`text-[11px] font-black px-2.5 py-0.5 rounded-full ${
               sig.trendStatus === 'UPTREND'
-                ? 'bg-[#E8FBF0] text-[#009939]'
+                ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
                 : sig.trendStatus === 'DOWNTREND'
-                ? 'bg-[#FFF0F2] text-[#E11D48]'
-                : 'bg-[#FFF9EB] text-[#B45309]'
+                ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
+                : 'bg-amber-500/12 text-amber-700 dark:text-amber-400'
             }`}
           >
             {sig.trendStatus === 'UPTREND'
@@ -1035,32 +1206,36 @@ export const TechnicalMatrixSVG: React.FC<{
           {maRows.map((m) => {
             const diffPct = ((price - m.val) / Math.max(1e-6, m.val)) * 100;
             const above = diffPct >= 0;
-            // True scale: ±25% fills half-track (from center 50% to 0% or 100%)
             const halfWidthPct = Math.min(48, Math.max(4, (Math.abs(diffPct) / 25) * 48));
             return (
               <div key={m.label} className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs tabular-nums min-w-0">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${above ? 'bg-[#00C853]' : 'bg-[#EB3B5A]'}`}
+                      className={`w-2 h-2 rounded-full shrink-0 ${above ? 'bg-emerald-500' : 'bg-rose-500'}`}
                     />
-                    <span className="font-bold text-[#1E293B] shrink-0">{m.label}</span>
-                    <span className="text-[#94A3B8] font-semibold truncate">
+                    <span className="font-bold text-[var(--kairo-ink)] shrink-0">{m.label}</span>
+                    <span className="text-[var(--kairo-ink-subtle)] font-semibold truncate">
                       {formatAssetPrice(m.val, asset)}
                     </span>
                   </div>
-                  <span className={`font-black shrink-0 ${above ? 'text-[#009939]' : 'text-[#E11D48]'}`}>
+                  <span className={`font-black shrink-0 ${above ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                     {above ? '▲ +' : '▼ '}
                     {diffPct.toFixed(1)}%
                   </span>
                 </div>
 
                 {/* Bidirectional Center-Zero Track */}
-                <div className="relative h-2 w-full rounded-full bg-[#EAEFF5] overflow-hidden">
-                  <div className="absolute left-1/2 top-0 bottom-0 w-px bg-[#CBD5E1]" />
-                  <div
-                    className={`absolute top-0 h-full rounded-full transition-all ${
-                      above ? 'bg-[#00C853]' : 'bg-[#EB3B5A]'
+                <div className="relative h-2.5 w-full rounded-full bg-[var(--kairo-svg-track)] overflow-hidden shadow-[inset_0_1px_2px_rgba(15,23,42,0.12)]">
+                  <div className="absolute left-1/2 top-0 bottom-0 w-px bg-[var(--kairo-border-strong)]" />
+                  <motion.div
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 0.45, ease: KAIRO_EASE_CINEMATIC }}
+                    className={`absolute top-0 h-full rounded-full ${
+                      above
+                        ? 'bg-gradient-to-r from-emerald-400 to-teal-500 origin-left'
+                        : 'bg-gradient-to-l from-rose-400 to-rose-600 origin-right'
                     }`}
                     style={
                       above
@@ -1076,24 +1251,24 @@ export const TechnicalMatrixSVG: React.FC<{
       </div>
 
       {/* Right: Bollinger Band Gauge + MACD + Volume + S/R */}
-      <div className="rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-4 space-y-3.5">
+      <div className="rounded-2xl kairo-recessed p-4 space-y-3.5">
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-extrabold text-[#111111]">ตำแหน่งใน Bollinger Band</span>
-            <span className="font-black text-[#111111] tabular-nums">{bbPct}%</span>
+            <span className="font-extrabold text-[var(--kairo-ink)]">ตำแหน่งใน Bollinger Band</span>
+            <span className="font-black text-[var(--kairo-ink)] tabular-nums">{bbPct}%</span>
           </div>
 
           <div className="relative h-4 flex items-center">
-            <div className="w-full h-2.5 rounded-full bg-[#EAEFF5] relative overflow-hidden">
-              <div className="absolute left-0 top-0 bottom-0 w-[20%] bg-[#BBF7D0]" />
-              <div className="absolute right-0 top-0 bottom-0 w-[20%] bg-[#FECDD3]" />
+            <div className="w-full h-2.5 rounded-full bg-[var(--kairo-svg-track)] relative overflow-hidden">
+              <div className="absolute left-0 top-0 bottom-0 w-[20%] bg-emerald-500/35" />
+              <div className="absolute right-0 top-0 bottom-0 w-[20%] bg-rose-500/35" />
             </div>
             <span
               style={{ left: `${Math.min(97, Math.max(3, bbPct))}%` }}
-              className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-[#111111] border-2 border-white shadow-sm"
+              className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-[var(--kairo-ink)] border-2 border-white dark:border-slate-950 shadow-sm transition-[left] duration-300"
             />
           </div>
-          <div className="flex justify-between text-[10px] font-bold text-[#94A3B8]">
+          <div className="flex justify-between text-[10px] font-bold text-[var(--kairo-ink-subtle)]">
             <span>กรอบล่าง (ถูก)</span>
             <span>กลางกรอบ</span>
             <span>กรอบบน (ตึง)</span>
@@ -1101,24 +1276,24 @@ export const TechnicalMatrixSVG: React.FC<{
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-xl bg-white border border-[#EAEEF4] px-3 py-2 flex items-center justify-between">
-            <span className="text-xs font-bold text-[#64748B]">MACD</span>
+          <div className="rounded-xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] px-3 py-2 flex items-center justify-between">
+            <span className="text-xs font-bold text-[var(--kairo-ink-muted)]">MACD</span>
             <span
               className={`inline-flex items-center gap-1.5 text-xs font-black ${
-                macdPos ? 'text-[#009939]' : 'text-[#E11D48]'
+                macdPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
               }`}
             >
               <span
-                className={`w-2 h-2 rounded-full ${macdPos ? 'bg-[#00C853]' : 'bg-[#EB3B5A]'}`}
+                className={`w-2 h-2 rounded-full ${macdPos ? 'bg-emerald-500' : 'bg-rose-500'}`}
               />
               {macdPos ? 'บวก' : 'ลบ'}
             </span>
           </div>
-          <div className="rounded-xl bg-white border border-[#EAEEF4] px-3 py-2 flex items-center justify-between">
-            <span className="text-xs font-bold text-[#64748B]">วอลุ่ม</span>
+          <div className="rounded-xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] px-3 py-2 flex items-center justify-between">
+            <span className="text-xs font-bold text-[var(--kairo-ink-muted)]">วอลุ่ม</span>
             <span
               className={`text-xs font-black tabular-nums ${
-                volRatio >= 1.2 ? 'text-[#009939]' : 'text-[#111111]'
+                volRatio >= 1.2 ? 'text-emerald-600 dark:text-emerald-400' : 'text-[var(--kairo-ink)]'
               }`}
             >
               {volRatio.toFixed(1)}x
@@ -1127,15 +1302,15 @@ export const TechnicalMatrixSVG: React.FC<{
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 text-xs tabular-nums">
-          <div className="rounded-xl bg-[#EEFCF3] border border-[#BBF7D0] px-2.5 py-2 flex items-center justify-between gap-1.5 min-w-0">
-            <span className="font-bold text-[#008531] shrink-0">แนวรับ</span>
-            <span className="font-black text-[#111111] truncate">
+          <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-2 flex items-center justify-between gap-1.5 min-w-0">
+            <span className="font-bold text-emerald-700 dark:text-emerald-400 shrink-0">แนวรับ</span>
+            <span className="font-black text-[var(--kairo-ink)] truncate">
               {formatAssetPrice(sig.support1, asset)}
             </span>
           </div>
-          <div className="rounded-xl bg-[#FFF1F3] border border-[#FECDD3] px-2.5 py-2 flex items-center justify-between gap-1.5 min-w-0">
-            <span className="font-bold text-[#BE123C] shrink-0">แนวต้าน</span>
-            <span className="font-black text-[#111111] truncate">
+          <div className="rounded-xl bg-rose-500/10 border border-rose-500/25 px-2.5 py-2 flex items-center justify-between gap-1.5 min-w-0">
+            <span className="font-bold text-rose-700 dark:text-rose-400 shrink-0">แนวต้าน</span>
+            <span className="font-black text-[var(--kairo-ink)] truncate">
               {formatAssetPrice(sig.resistance1, asset)}
             </span>
           </div>
@@ -1165,20 +1340,20 @@ export const QuarterlyEpsChartSVG: React.FC<{
   const colW = 380 / valid.length;
 
   return (
-    <div className="rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-4 space-y-2.5">
+    <div className="rounded-2xl kairo-recessed p-4 space-y-2.5">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <span className="text-xs font-extrabold text-[#111111]">กำไรต่อหุ้นรายไตรมาส (EPS)</span>
-        <div className="flex items-center gap-3 text-[11px] font-bold text-[#64748B]">
+        <span className="text-xs font-extrabold text-[var(--kairo-ink)]">กำไรต่อหุ้นรายไตรมาส (EPS)</span>
+        <div className="flex items-center gap-3 text-[11px] font-bold text-[var(--kairo-ink-muted)]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full border-2 border-[#94A3B8] bg-white" />
+            <span className="w-2.5 h-2.5 rounded-full border-2 border-slate-400 bg-[var(--kairo-surface)]" />
             คาดการณ์
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#00C853]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
             ดีกว่าคาด
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#EB3B5A]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
             ต่ำกว่าคาด
           </span>
         </div>
@@ -1356,24 +1531,32 @@ export const InstitutionalDonutSVG: React.FC<{
   return (
     <div className="relative w-[104px] h-[104px] shrink-0 flex items-center justify-center">
       <svg width="104" height="104" viewBox="0 0 104 104" className="-rotate-90 block">
+        <defs>
+          <linearGradient id="kairoInstGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#818CF8" />
+            <stop offset="100%" stopColor="#4F46E5" />
+          </linearGradient>
+        </defs>
         <circle cx="52" cy="52" r={r} fill="none" stroke="var(--kairo-svg-track)" strokeWidth="10" />
-        <circle
+        <motion.circle
           cx="52"
           cy="52"
           r={r}
           fill="none"
-          stroke="#6366F1"
+          stroke="url(#kairoInstGrad)"
           strokeWidth="10"
           strokeDasharray={circ}
-          strokeDashoffset={offset}
+          initial={{ strokeDashoffset: circ }}
+          animate={{ strokeDashoffset: offset }}
+          transition={{ duration: 0.65, ease: KAIRO_EASE_CINEMATIC }}
           strokeLinecap="round"
         />
       </svg>
       <div className="absolute text-center leading-tight">
-        <div className="text-lg font-black text-[#111111] tabular-nums">
+        <div className="text-lg font-black text-[var(--kairo-ink)] tabular-nums">
           {Number.isFinite(num) ? `${pct.toFixed(0)}%` : '—'}
         </div>
-        <div className="text-[10px] font-bold text-[#64748B]">สถาบัน</div>
+        <div className="text-[10px] font-bold text-[var(--kairo-ink-muted)]">สถาบัน</div>
       </div>
     </div>
   );
@@ -1410,6 +1593,67 @@ export const MiniSparklineSVG: React.FC<{
         strokeLinejoin="round"
         points={pts.join(' ')}
       />
+    </svg>
+  );
+};
+
+/**
+ * Real-Data Precision Trajectory Mini Chart (for Desktop Split Quick-Inspector).
+ * Renders actual historical candle closes with a subtle gradient area wash and live endpoint pulse.
+ */
+export const MiniPriceTrajectorySVG: React.FC<{
+  closes: number[];
+  isUp: boolean;
+  height?: number;
+}> = ({ closes, isUp, height = 74 }) => {
+  const uid = React.useId().replace(/:/g, '');
+  if (!closes || closes.length < 3) return null;
+  const ptsArr = closes.slice(-45);
+  const min = Math.min(...ptsArr);
+  const max = Math.max(...ptsArr);
+  const span = Math.max(1e-6, max - min);
+  const w = 340;
+  const h = height;
+  const padY = 8;
+  const padX = 4;
+
+  const coords = ptsArr.map((v, i) => {
+    const x = padX + (i / (ptsArr.length - 1)) * (w - padX * 2 - 6);
+    const y = padY + (h - padY * 2) - ((v - min) / span) * (h - padY * 2);
+    return { x, y };
+  });
+
+  const linePoints = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+  const first = coords[0];
+  const last = coords[coords.length - 1];
+  const areaPath = `M ${first.x.toFixed(1)} ${h} L ${coords
+    .map((c) => `${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
+    .join(' L ')} L ${last.x.toFixed(1)} ${h} Z`;
+  const stroke = isUp ? 'var(--kairo-profit)' : 'var(--kairo-loss)';
+  const gradId = `kairo-traj-${uid}`;
+
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto block overflow-visible">
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={isUp ? '#0F9670' : '#C83E56'} stopOpacity="0.24" />
+          <stop offset="100%" stopColor={isUp ? '#0F9670' : '#C83E56'} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={areaPath} fill={`url(#${gradId})`} />
+      <motion.polyline
+        fill="none"
+        stroke={stroke}
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={linePoints}
+        initial={{ pathLength: 0.2, opacity: 0.4 }}
+        animate={{ pathLength: 1, opacity: 1 }}
+        transition={{ duration: 0.45, ease: KAIRO_EASE_CINEMATIC }}
+      />
+      <circle cx={last.x} cy={last.y} r="6" fill={stroke} fillOpacity="0.2" />
+      <circle cx={last.x} cy={last.y} r="3" fill={stroke} stroke="var(--kairo-surface)" strokeWidth="1.5" />
     </svg>
   );
 };

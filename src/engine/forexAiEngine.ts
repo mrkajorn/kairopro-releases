@@ -35,14 +35,30 @@ import {
 } from './quantPrimitives';
 
 /**
- * Identifies instruments that trade on margin/leverage in 24h FX/CFD architecture:
- * all FOREX pairs plus Spot Metals CFDs (XAUUSD, XAGUSD).
+ * Identifies instruments that trade on margin/leverage in 24h FX/CFD architecture (Kairo Core Engine B):
+ * all FOREX pairs plus Spot Precious Metals CFDs (XAUUSD, XAGUSD, XPTUSD, XPDUSD)
+ * and Crude Oil CFDs (WTI/USOIL, BRENT/UKOIL).
  */
 export function isLeveragedFxInstrument(asset?: { category?: string; symbol?: string } | null): boolean {
   if (!asset) return false;
   if (asset.category === 'FOREX') return true;
   const sym = (asset.symbol || '').toUpperCase().replace(/[^A-Z]/g, '');
-  return sym === 'XAUUSD' || sym === 'XAGUSD' || sym === 'XAUUSDCFD' || sym === 'XAGUSDCFD';
+  return (
+    sym === 'XAUUSD' ||
+    sym === 'XAGUSD' ||
+    sym === 'XPTUSD' ||
+    sym === 'XPDUSD' ||
+    sym === 'XAUUSDCFD' ||
+    sym === 'XAGUSDCFD' ||
+    sym === 'XPTUSDCFD' ||
+    sym === 'XPDUSDCFD' ||
+    sym === 'WTI' ||
+    sym === 'USOIL' ||
+    sym === 'USOILCFD' ||
+    sym === 'BRENT' ||
+    sym === 'UKOIL' ||
+    sym === 'UKOILCFD'
+  );
 }
 
 interface FxEmaAnalysis {

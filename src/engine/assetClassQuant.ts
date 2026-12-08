@@ -150,17 +150,29 @@ export function computeForexPositionSizing(params: {
   };
 
   // Exact contract sizing per 1.00 Standard Lot:
-  // - XAUUSD (Spot Gold CFD): 100 troy oz -> notional = 100 * price, $100 per $1 move
+  // - XAUUSD / XPTUSD / XPDUSD (Precious Metal CFDs): 100 troy oz -> notional = 100 * price
   // - XAGUSD (Spot Silver CFD): 5,000 troy oz -> notional = 5000 * price
+  // - WTI / USOIL / BRENT / UKOIL (Crude Oil CFDs): 1,000 barrels -> notional = 1000 * price
   // - Standard FX Pairs: 100,000 base units converted cleanly via live pair & quote parity
   let pipValuePerLotUSD = 10;
   let notionalOneLotUSD = 100_000;
-  if (clean.startsWith('XAU')) {
+  if (clean.startsWith('XAU') || clean.startsWith('XPT') || clean.startsWith('XPD')) {
     const unitsPerLot = 100;
     pipValuePerLotUSD = unitsPerLot * pipSize;
     notionalOneLotUSD = unitsPerLot * px;
   } else if (clean.startsWith('XAG')) {
     const unitsPerLot = 5_000;
+    pipValuePerLotUSD = unitsPerLot * pipSize;
+    notionalOneLotUSD = unitsPerLot * px;
+  } else if (
+    clean === 'WTI' ||
+    clean === 'USOIL' ||
+    clean === 'USOILCFD' ||
+    clean === 'BRENT' ||
+    clean === 'UKOIL' ||
+    clean === 'UKOILCFD'
+  ) {
+    const unitsPerLot = 1_000;
     pipValuePerLotUSD = unitsPerLot * pipSize;
     notionalOneLotUSD = unitsPerLot * px;
   } else if (quote === 'USD') {

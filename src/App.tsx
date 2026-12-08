@@ -1,9 +1,8 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   TrendingUp,
   ArrowLeftRight,
-  RefreshCw,
   CheckCircle2,
   Bell,
   Wallet,
@@ -11,14 +10,18 @@ import {
   Search,
   X,
   Loader2,
-  ArrowUpCircle,
   Sun,
   Moon,
   SlidersHorizontal,
   Settings,
   ArrowUp,
   WifiOff,
+  Sparkles,
+  ChevronDown,
 } from 'lucide-react';
+import { getAIProviderDisplay } from './utils/themeTokens';
+import { getEdgeAiState, subscribeEdgeAiState } from './engine/embeddedEdgeAi';
+import { KAIRO_SPRING_SNAPPY } from './utils/motion';
 import { DEFAULT_USD_THB_RATE } from './data/stocks';
 import { APP_VERSION, DEFAULT_RELEASE_FEED_URL, compareSemver } from './data/appVersion';
 import {
@@ -42,6 +45,9 @@ import {
 import { FX_CURRENCY_METAS, analyzeFXTiming } from './utils/technicalAnalysis';
 import { computePortfolioSummary } from './utils/portfolioEngine';
 import { AssetLogoAvatar, SignalScannerView } from './components/SignalScannerView';
+import { LiveMarketTape } from './components/LiveMarketTape';
+import type { QuantScreenerFilterId } from './utils/quantScreener';
+import type { EconomicCalendarEvent } from './engine/economicCalendar';
 import {
   AlertCenterDrawer,
   CreateAssetAlertModal,
@@ -163,7 +169,7 @@ export const App: React.FC = () => {
       localStorage.setItem('kairo_theme_mode', themeMode);
     } catch {}
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0A0A0A' : '#F4F6FA');
+    if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0B111C' : '#EEF2F7');
     const metaApple = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
     if (metaApple) metaApple.setAttribute('content', isDark ? 'black-translucent' : 'default');
     window.kairoDesktop?.setTheme?.(themeMode).catch(() => {});
@@ -176,6 +182,7 @@ export const App: React.FC = () => {
   const [trendingFilter, setTrendingFilter] = useState<TrendingFilter>('NONE');
   const [sectorFilter, setSectorFilter] = useState<SectorFilter>('ALL');
   const [signalFilter, setSignalFilter] = useState<'ALL' | SignalAction>('ALL');
+  const [quantFilters, setQuantFilters] = useState<QuantScreenerFilterId[]>([]);
   const [openOnly, setOpenOnly] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<string>('POPULAR');
   const [showFilterDrawer, setShowFilterDrawer] = useState<boolean>(false);
@@ -185,6 +192,8 @@ export const App: React.FC = () => {
   const [items, setItems] = useState<UniverseAssetItem[]>([]);
   const [clocks, setClocks] = useState<MarketClockStatus[]>([]);
   const [marketPulse, setMarketPulse] = useState<MarketPulseItem[]>([]);
+  const [feedLatencyMs, setFeedLatencyMs] = useState<number | null>(null);
+  const [economicEvents, setEconomicEvents] = useState<EconomicCalendarEvent[]>([]);
   const [counts, setCounts] = useState<{ entry: number; wait: number; exit: number }>({
     entry: 0,
     wait: 0,
@@ -219,10 +228,11 @@ export const App: React.FC = () => {
   const [selectedAsset, setSelectedAsset] = useState<UniverseAssetItem | null>(null);
   const selectedAssetRef = useRef<UniverseAssetItem | null>(null);
   selectedAssetRef.current = selectedAsset;
+  const inspectedAssetIdRef = useRef<string | null>(null);
   const [showAlertCenter, setShowAlertCenter] = useState<boolean>(false);
   const [showUpdateModal, setShowUpdateModal] = useState<boolean>(false);
   const [showSettingsModal, setShowSettingsModal] = useState<boolean>(false);
-  const [settingsInitialTab, setSettingsInitialTab] = useState<'GENERAL' | 'SYNC'>('GENERAL');
+  const [settingsInitialTab, setSettingsInitialTab] = useState<'GENERAL' | 'AI' | 'SYNC'>('GENERAL');
   const [showCommandPalette, setShowCommandPalette] = useState<boolean>(false);
   const [activePreset, setActivePreset] = useState<
     'AI_BUY' | 'HIGH_DIV' | 'MOMENTUM' | 'SAFE_HAVEN' | 'NEAR_XD' | null
@@ -305,6 +315,20 @@ export const App: React.FC = () => {
   }, [allStartupReady, bootScreenDismissed]);
 
   useEffect(() => {
+    // Purge legacy pre-Kairo-Core AI plan caches once so no stale old plans linger
+    try {
+      const toRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && /^(dime_ai_plan|kairo_ai_plan_lock|kairo_mtf_plan)/i.test(k)) {
+          toRemove.push(k);
+        }
+      }
+      for (const k of toRemove) localStorage.removeItem(k);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
     apiFetch('/api/portfolio/trades')
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
@@ -314,6 +338,22 @@ export const App: React.FC = () => {
       .finally(() => {
         setStartupChecks((s) => (s.tradesReady ? s : { ...s, tradesReady: true }));
       });
+  }, []);
+
+  // Best-effort real economic calendar prefetch for News Risk Shield
+  useEffect(() => {
+    let active = true;
+    apiFetch('/api/universe/economic-calendar')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (active && Array.isArray(json?.events)) {
+          setEconomicEvents(json.events);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Track previous signal actions on watchlist to detect newly-entered Buy Zones!
@@ -659,6 +699,7 @@ export const App: React.FC = () => {
           portfolioIds: portfolioAssetIds.join(','),
           selectedId: selectedAssetRef.current?.id || '',
         });
+        if (quantFilters.length > 0) params.set('quantFilters', quantFilters.join(','));
         if (force) params.set('force', '1');
 
         const res = await apiFetch(`/api/universe/query?${params.toString()}`, {
@@ -760,6 +801,7 @@ export const App: React.FC = () => {
           trendingFilter === 'NONE' &&
           sectorFilter === 'ALL' &&
           signalFilter === 'ALL' &&
+          quantFilters.length === 0 &&
           page === 1 &&
           nextItems.length > 0
         ) {
@@ -812,6 +854,7 @@ export const App: React.FC = () => {
       trendingFilter,
       sectorFilter,
       signalFilter,
+      quantFilters,
       openOnly,
       sortBy,
       page,
@@ -876,6 +919,7 @@ export const App: React.FC = () => {
       const idSet = new Set<string>();
       for (const it of itemsRef.current.slice(0, 36)) idSet.add(it.id);
       if (selectedAssetRef.current) idSet.add(selectedAssetRef.current.id);
+      if (inspectedAssetIdRef.current) idSet.add(inspectedAssetIdRef.current);
       for (const t of tradesRef.current) {
         if (t.assetId) idSet.add(t.assetId);
       }
@@ -888,6 +932,7 @@ export const App: React.FC = () => {
 
       inFlight = true;
       const reqStart = Date.now();
+      const perfStart = typeof performance !== 'undefined' ? performance.now() : reqStart;
       try {
         const res = await apiFetch(
           `/api/universe/live-batch?ids=${encodeURIComponent(ids.join(','))}&_ts=${Date.now()}`,
@@ -895,6 +940,8 @@ export const App: React.FC = () => {
         );
         if (!res.ok || !active) return;
         const json = await res.json();
+        const perfEnd = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        setFeedLatencyMs(Math.max(1, Math.round(perfEnd - perfStart)));
         const quotes = (json.quotes || {}) as Record<
           string,
           {
@@ -1207,6 +1254,7 @@ export const App: React.FC = () => {
     setDebouncedQuery('');
     setCategoryFilter('ALL');
     setSignalFilter('ALL');
+    setQuantFilters([]);
     setTrendingFilter('NONE');
     setSectorFilter('ALL');
     setOpenOnly(false);
@@ -1214,6 +1262,14 @@ export const App: React.FC = () => {
     setSortBy('POPULAR');
     setPage(1);
   };
+
+  const handleToggleQuantFilter = useCallback((filterId: QuantScreenerFilterId) => {
+    setActivePreset(null);
+    setQuantFilters((prev) =>
+      prev.includes(filterId) ? prev.filter((id) => id !== filterId) : [...prev, filterId]
+    );
+    setPage(1);
+  }, []);
 
   const handleSendTestAlert = () => {
     const title = '🔔 ทดสอบแจ้งเตือน KairoPro สำเร็จ!';
@@ -1322,6 +1378,7 @@ export const App: React.FC = () => {
   ) => {
     const symDisp = formatAssetSymbol(asset.symbol, asset.category);
     const now = Date.now();
+    const isShortPlan = tp1 > 0 && sl > 0 && tp1 < sl;
     const rulesToAdd: AlertRule[] = [];
     if (tp1 > 0) {
       rulesToAdd.push({
@@ -1333,7 +1390,7 @@ export const App: React.FC = () => {
         currency: asset.currency,
         quoteCurrency: asset.quoteCurrency,
         priceDecimals: asset.priceDecimals,
-        condition: 'PRICE_GTE',
+        condition: isShortPlan ? 'PRICE_LTE' : 'PRICE_GTE',
         thresholdValue: tp1,
         enabled: true,
         triggered: false,
@@ -1350,7 +1407,7 @@ export const App: React.FC = () => {
         currency: asset.currency,
         quoteCurrency: asset.quoteCurrency,
         priceDecimals: asset.priceDecimals,
-        condition: 'PRICE_LTE',
+        condition: isShortPlan ? 'PRICE_GTE' : 'PRICE_LTE',
         thresholdValue: sl,
         enabled: true,
         triggered: false,
@@ -1570,6 +1627,22 @@ export const App: React.FC = () => {
         } else if (e.key.toLowerCase() === 'r' && !e.metaKey && !e.ctrlKey && !e.altKey) {
           e.preventDefault();
           void fetchUniverse(true);
+        } else if (e.key.toLowerCase() === 't' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          e.preventDefault();
+          setThemeMode((m) => (m === 'dark' ? 'light' : 'dark'));
+        } else if (!e.metaKey && !e.ctrlKey && !e.altKey && ['1', '2', '3', '4'].includes(e.key)) {
+          e.preventDefault();
+          const tabMap: Record<string, GuideTab> = {
+            '1': 'STOCKS',
+            '2': 'PORTFOLIO',
+            '3': 'FX',
+            '4': 'TOOLS',
+          };
+          const nextTab = tabMap[e.key];
+          if (nextTab) {
+            selectAssetAndSyncHash(null);
+            setActiveTab(nextTab);
+          }
         }
       }
     };
@@ -1626,6 +1699,8 @@ export const App: React.FC = () => {
   const handleApplyPreset = useCallback(
     (presetId: 'AI_BUY' | 'HIGH_DIV' | 'MOMENTUM' | 'SAFE_HAVEN' | 'NEAR_XD' | null) => {
       setActivePreset(presetId);
+      setQuantFilters([]);
+      setOpenOnly(false);
       setPage(1);
       if (!presetId) {
         setCategoryFilter('ALL');
@@ -1803,12 +1878,25 @@ export const App: React.FC = () => {
     },
   ];
 
+  const [embeddedInstalled, setEmbeddedInstalled] = useState<boolean>(() =>
+    Boolean(getEdgeAiState().installedModelId)
+  );
+  useEffect(() => {
+    return subscribeEdgeAiState((st) => setEmbeddedInstalled(Boolean(st.installedModelId || st.status === 'READY')));
+  }, []);
+
+  const aiBadge = useMemo(
+    () => getAIProviderDisplay(appSettings.kairoAI, prefs.geminiApiKey, embeddedInstalled),
+    [appSettings.kairoAI, prefs.geminiApiKey, embeddedInstalled]
+  );
+
   return (
-    <div className="h-[100dvh] w-full flex flex-col overflow-hidden bg-[#F4F6FA] text-[#111111]">
-      {/* PRO NATIVE APP TOP BAR WITH INTEGRATED UNIVERSAL OMNI-SEARCH */}
-      <header className="shrink-0 z-40 bg-white/95 backdrop-blur-xl border-b border-[#EAEEF4] pt-[env(safe-area-inset-top)]">
-        <div className="max-w-[1440px] mx-auto px-2.5 sm:px-6 lg:px-7 h-14 sm:h-15 flex items-center justify-between gap-1.5 sm:gap-4">
-          {/* Brand: KairoPro */}
+    <MotionConfig reducedMotion="user">
+    <div className="h-[100dvh] w-full flex flex-col overflow-hidden bg-[var(--kairo-bg)] text-[var(--kairo-ink)]">
+      {/* SYMMETRICAL 3-ZONE LUMINOUS GLASS TOP BAR */}
+      <header className="shrink-0 z-40 kairo-glass-bar border-b pt-[env(safe-area-inset-top)]">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-7 h-15 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+          {/* LEFT ZONE: Brand Identity */}
           <button
             type="button"
             onClick={() => {
@@ -1816,30 +1904,30 @@ export const App: React.FC = () => {
               setActiveTab('STOCKS');
               setSearchOpen(false);
             }}
-            className="flex items-center gap-2.5 cursor-pointer shrink-0"
+            className="flex items-center gap-2.5 cursor-pointer shrink-0 group"
           >
-            <div className="relative w-9 h-9 rounded-2xl bg-[#111111] flex items-center justify-center shadow-xs shrink-0">
-              <span className="text-[#5DF591] font-black text-base tracking-tighter leading-none">
+            <div className="relative w-9 h-9 rounded-2xl kairo-ai-gradient flex items-center justify-center shadow-[0_6px_18px_-4px_rgba(37,99,235,0.45)] group-hover:scale-105 transition-transform shrink-0">
+              <span className="text-white font-black text-base tracking-tighter leading-none">
                 K
               </span>
               <span className="absolute -bottom-0.5 -right-0.5 flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#00C853] opacity-65" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#00C853] border-2 border-white" />
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-65" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 border-2 border-[var(--kairo-surface)]" />
               </span>
             </div>
             <div className="hidden sm:flex flex-col items-start leading-none">
-              <div className="font-black text-lg tracking-tight text-[#111111]">
-                Kairo<span className="text-[#00B843]">Pro</span>
+              <div className="font-black text-lg tracking-tight text-[var(--kairo-ink)]">
+                Kairo<span className="text-blue-600 dark:text-blue-400">Pro</span>
               </div>
-              <span className="text-[9.5px] font-bold text-[#94A3B8] tracking-wide mt-0.5">
+              <span className="text-[9.5px] font-bold text-[var(--kairo-ink-muted)] tracking-wide mt-0.5">
                 © Mr.KAJORN
               </span>
             </div>
           </button>
 
-          {/* Universal Omni-Search Bar (Accessible from EVERY tab & detail page!) */}
+          {/* CENTER ZONE: Universal Omni-Search Bar */}
           <div ref={searchBoxRef} className="relative flex-1 min-w-0 max-w-xl">
-            <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[var(--kairo-ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               ref={searchInputRef}
               type="text"
@@ -1850,7 +1938,7 @@ export const App: React.FC = () => {
                 setSearchOpen(true);
               }}
               placeholder="ค้นหาหุ้น, ETF, ทอง, ฟอเร็กซ์ (NVDA, PTT, EUR/USD)..."
-              className="w-full pl-9 pr-9 py-2 rounded-full bg-[#F4F6FA] border border-[#E5EAF0] focus:border-[#111111] focus:bg-white text-xs sm:text-sm font-medium text-[#111111] placeholder:text-[#94A3B8] transition"
+              className="w-full pl-9 pr-14 py-2 rounded-full bg-[var(--kairo-surface-muted)] border border-[var(--kairo-border)] focus:border-blue-500 focus:bg-[var(--kairo-surface)] text-xs sm:text-sm font-medium text-[var(--kairo-ink)] placeholder:text-[var(--kairo-ink-muted)] transition shadow-2xs"
             />
             {query ? (
               <button
@@ -1871,7 +1959,7 @@ export const App: React.FC = () => {
                 onClick={() => setShowCommandPalette(true)}
                 title="ค้นหาและสั่งงานด่วน (⌘K / Ctrl+K)"
                 aria-label="เปิดแถบสั่งงานด่วน ⌘K"
-                className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-white border border-[#E2E8F0] text-[10px] font-black text-[#64748B] hover:text-[#111111] hover:border-[#CBD5E1] absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer transition"
+                className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--kairo-surface)] border border-[var(--kairo-border)] text-[10px] font-black text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)] hover:border-[var(--kairo-border-strong)] absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer transition"
               >
                 ⌘K
               </button>
@@ -1885,27 +1973,27 @@ export const App: React.FC = () => {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 4 }}
                   transition={{ duration: 0.14 }}
-                  className="fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top))] sm:absolute sm:inset-x-auto sm:left-0 sm:right-0 sm:top-[calc(100%+8px)] z-50 rounded-3xl bg-white border border-[#E2E8F0] shadow-[0_18px_48px_rgba(15,23,42,0.16)] overflow-hidden"
+                  className="fixed inset-x-3 top-[calc(3.75rem+env(safe-area-inset-top))] sm:absolute sm:inset-x-auto sm:left-0 sm:right-0 sm:top-[calc(100%+8px)] z-50 rounded-2xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] shadow-[0_18px_48px_rgba(15,23,42,0.18)] overflow-hidden"
                 >
                   {searchingQuick && quickResults.length === 0 ? (
-                    <div className="py-6 flex items-center justify-center gap-2 text-xs font-bold text-[#64748B]">
-                      <Loader2 className="w-4 h-4 animate-spin text-[#00B843]" />
+                    <div className="py-6 flex items-center justify-center gap-2 text-xs font-bold text-[var(--kairo-ink-muted)]">
+                      <Loader2 className="w-4 h-4 animate-spin text-[var(--kairo-accent)]" />
                       <span>กำลังค้นหาสินทรัพย์...</span>
                     </div>
                   ) : quickResults.length === 0 ? (
-                    <div className="py-6 text-center text-xs font-semibold text-[#64748B]">
+                    <div className="py-6 text-center text-xs font-semibold text-[var(--kairo-ink-muted)]">
                       ไม่พบสินทรัพย์ที่ตรงกับ “{query.trim()}”
                     </div>
                   ) : (
-                    <div className="max-h-[60vh] overflow-y-auto divide-y divide-[#F1F5F9]">
+                    <div className="max-h-[60vh] overflow-y-auto divide-y divide-[var(--kairo-border)]">
                       {quickResults.map((resAsset) => {
                         const isUp = resAsset.changePercent >= 0;
                         const sigDot =
                           resAsset.signal.action === 'ENTRY'
-                            ? 'bg-[#00C853]'
+                            ? 'bg-[#0F9670]'
                             : resAsset.signal.action === 'WAIT'
-                            ? 'bg-[#F59E0B]'
-                            : 'bg-[#EB3B5A]';
+                            ? 'bg-[#B47415]'
+                            : 'bg-[#C83E56]';
                         return (
                           <button
                             key={resAsset.id}
@@ -1914,30 +2002,32 @@ export const App: React.FC = () => {
                               setSearchOpen(false);
                               selectAssetAndSyncHash(resAsset);
                             }}
-                            className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-[#F4F6FA] text-left transition cursor-pointer"
+                            className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-[var(--kairo-surface-recessed)] text-left transition cursor-pointer"
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <AssetLogoAvatar asset={resAsset} />
+                              <AssetLogoAvatar asset={resAsset} size="sm" />
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
-                                  <span className="text-sm font-black text-[#111111] truncate">
+                                  <span className="text-sm font-black text-[var(--kairo-ink)] truncate">
                                     {formatAssetSymbol(resAsset.symbol, resAsset.category)}
                                   </span>
                                   <span className={`w-2 h-2 rounded-full shrink-0 ${sigDot}`} />
                                 </div>
-                                <div className="text-[11px] font-medium text-[#64748B] truncate">
+                                <div className="text-[11px] font-medium text-[var(--kairo-ink-muted)] truncate">
                                   {resAsset.name}
                                 </div>
                               </div>
                             </div>
 
                             <div className="text-right shrink-0 tabular-nums">
-                              <div className="text-sm font-black text-[#111111]">
+                              <div className="text-sm font-black text-[var(--kairo-ink)]">
                                 {formatAssetPrice(resAsset.price, resAsset)}
                               </div>
                               <div
                                 className={`text-[11px] font-extrabold ${
-                                  isUp ? 'text-[#009939]' : 'text-[#E11D48]'
+                                  isUp
+                                    ? 'text-[#0E7F5F] dark:text-[#4AD1A6]'
+                                    : 'text-[#B53149] dark:text-[#F07C8F]'
                                 }`}
                               >
                                 {formatPercent(resAsset.changePercent)}
@@ -1963,6 +2053,7 @@ export const App: React.FC = () => {
                   (openOnly ? 1 : 0);
                 const hasAnyFilter =
                   signalFilter !== 'ALL' ||
+                  quantFilters.length > 0 ||
                   trendingFilter !== 'NONE' ||
                   sectorFilter !== 'ALL' ||
                   openOnly;
@@ -1975,14 +2066,14 @@ export const App: React.FC = () => {
                       aria-label="ตัวกรองขั้นสูง"
                       className={`h-9 px-2.5 sm:px-3 rounded-full flex items-center gap-1.5 text-xs font-extrabold border transition cursor-pointer shrink-0 ${
                         showFilterDrawer || activeAdvCount > 0
-                          ? 'bg-[#111111] text-white border-[#111111]'
-                          : 'bg-[#F4F6FA] hover:bg-[#EAEFF5] border-[#E5EAF0] text-[#475569] hover:text-[#111111]'
+                          ? 'bg-[var(--kairo-accent)] text-white border-[var(--kairo-accent)]'
+                          : 'kairo-recessed hover:border-[var(--kairo-border-strong)] text-[var(--kairo-ink-secondary)] hover:text-[var(--kairo-ink)]'
                       }`}
                     >
                       <SlidersHorizontal className="w-3.5 h-3.5" />
                       <span className="hidden sm:inline">ตัวกรอง</span>
                       {activeAdvCount > 0 && (
-                        <span className="w-4 h-4 rounded-full bg-[#5DF591] text-[#111111] text-[9px] font-black flex items-center justify-center">
+                        <span className="w-4 h-4 rounded-full bg-white text-[var(--kairo-accent)] text-[9px] font-black flex items-center justify-center">
                           {activeAdvCount}
                         </span>
                       )}
@@ -1993,9 +2084,11 @@ export const App: React.FC = () => {
                         type="button"
                         onClick={() => {
                           setSignalFilter('ALL');
+                          setQuantFilters([]);
                           setTrendingFilter('NONE');
                           setSectorFilter('ALL');
                           setOpenOnly(false);
+                          setActivePreset(null);
                           setPage(1);
                         }}
                         title="ล้างตัวกรองทั้งหมด"
@@ -2006,20 +2099,23 @@ export const App: React.FC = () => {
                       </button>
                     )}
 
-                    <select
-                      value={sortBy}
-                      onChange={(e) => {
-                        setSortBy(e.target.value);
-                        setPage(1);
-                      }}
-                      aria-label="เรียงลำดับสินทรัพย์"
-                      className="hidden sm:block h-9 px-2.5 sm:px-3 rounded-full bg-[#F4F6FA] hover:bg-[#EAEFF5] border border-[#E5EAF0] text-xs font-extrabold text-[#111111] cursor-pointer shrink-0 max-w-[105px] sm:max-w-none"
-                    >
-                      <option value="POPULAR">ยอดนิยม</option>
-                      <option value="SCORE_DESC">คะแนน AI สูงสุด</option>
-                      <option value="CHANGE_DESC">บวกแรงสุด</option>
-                      <option value="CHANGE_ASC">ย่อแรงสุด</option>
-                    </select>
+                    <div className="relative hidden md:inline-flex items-center shrink-0">
+                      <select
+                        value={sortBy}
+                        onChange={(e) => {
+                          setSortBy(e.target.value);
+                          setPage(1);
+                        }}
+                        aria-label="เรียงลำดับสินทรัพย์"
+                        className="appearance-none h-9 w-[142px] pl-3.5 pr-8 rounded-full kairo-recessed hover:border-[var(--kairo-border-strong)] text-xs font-extrabold text-[var(--kairo-ink)] cursor-pointer whitespace-nowrap truncate"
+                      >
+                        <option value="POPULAR">ยอดนิยม</option>
+                        <option value="SCORE_DESC">คะแนน AI สูงสุด</option>
+                        <option value="CHANGE_DESC">บวกแรงสุด</option>
+                        <option value="CHANGE_ASC">ย่อแรงสุด</option>
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--kairo-ink-muted)]" />
+                    </div>
 
                     {/* Top Bar Floating Filter Popover Panel (All filters live right here!) */}
                     <AnimatePresence>
@@ -2029,12 +2125,12 @@ export const App: React.FC = () => {
                           animate={{ opacity: 1, y: 0, scale: 1 }}
                           exit={{ opacity: 0, y: 6, scale: 0.98 }}
                           transition={{ duration: 0.15 }}
-                          className="absolute right-0 sm:left-0 top-[calc(100%+10px)] z-50 w-[330px] sm:w-[440px] max-w-[calc(100vw-24px)] rounded-3xl bg-white border border-[#E2E8F0] shadow-[0_20px_54px_rgba(15,23,42,0.2)] p-4 space-y-3.5"
+                          className="absolute right-0 sm:left-0 top-[calc(100%+10px)] z-50 w-[330px] sm:w-[440px] max-w-[calc(100vw-24px)] rounded-2xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] shadow-[0_20px_54px_rgba(15,23,42,0.22)] p-4 space-y-3.5"
                         >
-                          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#F1F5F9]">
+                          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--kairo-border)]">
                             <div className="flex items-center gap-2">
-                              <SlidersHorizontal className="w-4 h-4 text-[#00B843]" />
-                              <span className="text-xs font-black text-[#111111]">
+                              <SlidersHorizontal className="w-4 h-4 text-[var(--kairo-accent)]" />
+                              <span className="text-xs font-black text-[var(--kairo-ink)]">
                                 ตัวกรองเพิ่มเติม
                               </span>
                             </div>
@@ -2042,18 +2138,19 @@ export const App: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => {
+                                  setActivePreset(null);
                                   setOpenOnly((v) => !v);
                                   setPage(1);
                                 }}
                                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
                                   openOnly
-                                    ? 'bg-[#E8FBF0] border-[#00C853] text-[#008531]'
-                                    : 'bg-[#F4F6FA] border-[#E2E7EE] text-[#475569]'
+                                    ? 'bg-[#0F9670]/12 border-[#0F9670]/40 text-[#0E7F5F] dark:text-[#4AD1A6]'
+                                    : 'kairo-recessed text-[var(--kairo-ink-secondary)]'
                                 }`}
                               >
                                 <span
                                   className={`w-1.5 h-1.5 rounded-full ${
-                                    openOnly ? 'bg-[#00C853] animate-pulse' : 'bg-[#94A3B8]'
+                                    openOnly ? 'bg-[#0F9670] animate-pulse' : 'bg-[var(--kairo-ink-subtle)]'
                                   }`}
                                 />
                                 <span>เฉพาะตลาดเปิดสด</span>
@@ -2062,7 +2159,7 @@ export const App: React.FC = () => {
                                 type="button"
                                 onClick={() => setShowFilterDrawer(false)}
                                 aria-label="ปิดตัวกรอง"
-                                className="w-6 h-6 rounded-full bg-[#F4F6FA] hover:bg-[#EAEFF5] text-[#64748B] flex items-center justify-center cursor-pointer"
+                                className="w-6 h-6 rounded-full kairo-recessed text-[var(--kairo-ink-muted)] flex items-center justify-center cursor-pointer"
                               >
                                 <X className="w-3.5 h-3.5" />
                               </button>
@@ -2070,7 +2167,7 @@ export const App: React.FC = () => {
                           </div>
 
                           <div className="space-y-1.5">
-                            <span className="text-[11px] font-extrabold text-[#64748B]">
+                            <span className="text-[11px] font-extrabold text-[var(--kairo-ink-muted)]">
                               Trending / สแกนพิเศษ
                             </span>
                             <div className="flex flex-wrap gap-1.5">
@@ -2088,13 +2185,14 @@ export const App: React.FC = () => {
                                   key={t.id}
                                   type="button"
                                   onClick={() => {
+                                    setActivePreset(null);
                                     setTrendingFilter(t.id as TrendingFilter);
                                     setPage(1);
                                   }}
                                   className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
                                     trendingFilter === t.id
-                                      ? 'bg-[#5DF591] text-[#111111]'
-                                      : 'bg-[#F4F6FA] text-[#475569] hover:bg-[#EAEFF5]'
+                                      ? 'bg-[var(--kairo-accent)] text-white'
+                                      : 'kairo-recessed text-[var(--kairo-ink-secondary)] hover:border-[var(--kairo-border-strong)]'
                                   }`}
                                 >
                                   {t.label}
@@ -2105,7 +2203,7 @@ export const App: React.FC = () => {
 
                           {categoryFilter !== 'FOREX' && (
                             <div className="space-y-1.5">
-                              <span className="text-[11px] font-extrabold text-[#64748B]">
+                              <span className="text-[11px] font-extrabold text-[var(--kairo-ink-muted)]">
                                 กลุ่มธุรกิจ (Sector)
                               </span>
                               <div className="flex flex-wrap gap-1.5">
@@ -2126,13 +2224,14 @@ export const App: React.FC = () => {
                                     key={s.id}
                                     type="button"
                                     onClick={() => {
+                                      setActivePreset(null);
                                       setSectorFilter(s.id as SectorFilter);
                                       setPage(1);
                                     }}
                                     className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
                                       sectorFilter === s.id
-                                        ? 'bg-[#111111] text-white'
-                                        : 'bg-[#FAFBFD] border border-[#E4E9F0] text-[#475569]'
+                                        ? 'bg-[var(--kairo-ink)] text-[var(--kairo-surface)]'
+                                        : 'kairo-recessed text-[var(--kairo-ink-secondary)]'
                                     }`}
                                   >
                                     {s.label}
@@ -2142,30 +2241,32 @@ export const App: React.FC = () => {
                             </div>
                           )}
 
-                          <div className="flex items-center justify-between pt-2 border-t border-[#F1F5F9]">
+                          <div className="flex items-center justify-between pt-2 border-t border-[var(--kairo-border)]">
                             {hasAnyFilter ? (
                               <button
                                 type="button"
                                 onClick={() => {
                                   setSignalFilter('ALL');
+                                  setQuantFilters([]);
                                   setTrendingFilter('NONE');
                                   setSectorFilter('ALL');
                                   setOpenOnly(false);
+                                  setActivePreset(null);
                                   setPage(1);
                                 }}
-                                className="text-[11px] font-extrabold text-[#E11D48] hover:underline cursor-pointer"
+                                className="text-[11px] font-extrabold text-[#B53149] dark:text-[#F07C8F] hover:underline cursor-pointer"
                               >
                                 ล้างตัวกรองทั้งหมด
                               </button>
                             ) : (
-                              <span className="text-[11px] font-medium text-[#64748B]">
+                              <span className="text-[11px] font-medium text-[var(--kairo-ink-muted)]">
                                 เลือกกรองผลลัพธ์ได้ทันที
                               </span>
                             )}
                             <button
                               type="button"
                               onClick={() => setShowFilterDrawer(false)}
-                              className="px-3.5 py-1.5 rounded-full bg-[#111111] text-white text-[11px] font-extrabold cursor-pointer"
+                              className="px-3.5 py-1.5 rounded-full bg-[var(--kairo-accent)] text-white text-[11px] font-extrabold cursor-pointer"
                             >
                               เสร็จสิ้น
                             </button>
@@ -2179,85 +2280,38 @@ export const App: React.FC = () => {
             </div>
           )}
 
-          {/* Right Utility Controls */}
+          {/* RIGHT ZONE: Clean Symmetrical Controls (Kairo Core AI Pill + Theme + Settings + Alerts) */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {lastUpdated && (
-              <span className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F4F6FA] border border-[#EAEEF4] text-[11px] font-bold text-[#64748B] tabular-nums">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#00C853]" />
-                {lastUpdated}
-              </span>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setShowUpdateModal(true)}
-              className={`relative h-9 px-2.5 sm:px-3 rounded-full border text-[11px] font-extrabold hidden sm:inline-flex items-center gap-1.5 transition cursor-pointer shrink-0 tabular-nums ${
-                hasAppUpdate
-                  ? 'bg-[#EEFCF3] border-[#00C853] text-[#008531]'
-                  : 'bg-[#F4F6FA] hover:bg-[#EAEFF5] border-[#E5EAF0] text-[#475569] hover:text-[#111111]'
-              }`}
-              title="ตรวจสอบอัปเดตซอฟต์แวร์ KairoPro"
-              aria-label="ตรวจสอบอัปเดตซอฟต์แวร์"
-            >
-              <ArrowUpCircle
-                className={`w-3.5 h-3.5 ${hasAppUpdate ? 'text-[#00B843]' : 'text-[#64748B]'}`}
-              />
-              <span className="hidden sm:inline">v{APP_VERSION}</span>
-              {hasAppUpdate && (
-                <span className="w-2 h-2 rounded-full bg-[#00C853] animate-pulse" />
-              )}
-            </button>
-
             <motion.button
               type="button"
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.93 }}
-              onClick={() => setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-              className="h-9 px-2.5 sm:px-3 rounded-full bg-[#F4F6FA] hover:bg-[#EAEFF5] border border-[#E5EAF0] text-[#475569] hover:text-[#111111] text-[11px] font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer shrink-0 overflow-hidden"
-              title={themeMode === 'dark' ? 'สลับเป็นธีมสว่าง (กลางวัน)' : 'สลับเป็นธีมมืด (กลางคืน)'}
-              aria-label={themeMode === 'dark' ? 'สลับเป็นธีมสว่าง' : 'สลับเป็นธีมมืด'}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => {
+                setSettingsInitialTab('AI');
+                setShowSettingsModal(true);
+              }}
+              className="h-9 px-2.5 sm:px-3 rounded-full kairo-recessed hover:border-blue-500/50 text-[11px] font-extrabold text-[var(--kairo-ink)] inline-flex items-center gap-1.5 transition cursor-pointer shrink-0"
+              title="ตั้งค่า Kairo Core AI (Gemini / OpenAI / Ollama Local)"
             >
-              <AnimatePresence mode="wait" initial={false}>
-                {themeMode === 'dark' ? (
-                  <motion.span
-                    key="sun"
-                    initial={{ rotate: -90, scale: 0.5, opacity: 0 }}
-                    animate={{ rotate: 0, scale: 1, opacity: 1 }}
-                    exit={{ rotate: 90, scale: 0.5, opacity: 0 }}
-                    transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-                    className="inline-flex items-center gap-1.5"
-                  >
-                    <Sun className="w-3.5 h-3.5 text-[#FBBF24]" />
-                    <span className="hidden md:inline">ธีมขาว</span>
-                  </motion.span>
-                ) : (
-                  <motion.span
-                    key="moon"
-                    initial={{ rotate: 90, scale: 0.5, opacity: 0 }}
-                    animate={{ rotate: 0, scale: 1, opacity: 1 }}
-                    exit={{ rotate: -90, scale: 0.5, opacity: 0 }}
-                    transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-                    className="inline-flex items-center gap-1.5"
-                  >
-                    <Moon className="w-3.5 h-3.5 text-[#475569]" />
-                    <span className="hidden md:inline">ธีมมืด</span>
-                  </motion.span>
-                )}
-              </AnimatePresence>
+              <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+              <span className="hidden md:inline max-w-[100px] truncate">{aiBadge.label}</span>
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${aiBadge.dotClass}`} />
             </motion.button>
 
             <motion.button
               type="button"
               whileHover={{ scale: 1.06 }}
-              whileTap={{ scale: 0.9, rotate: -35 }}
-              onClick={() => fetchUniverse(true)}
-              className="hidden sm:flex w-9 h-9 rounded-full bg-[#F4F6FA] hover:bg-[#EAEFF5] border border-[#E5EAF0] text-[#111111] items-center justify-center transition cursor-pointer shrink-0"
-              title={lastUpdated ? `ซิงก์สดล่าสุด ${lastUpdated} (คลิกเพื่อรีเฟรช)` : 'รีเฟรชข้อมูลสด'}
-              aria-label="รีเฟรชข้อมูลสด"
+              whileTap={{ scale: 0.93 }}
+              onClick={() => setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+              className="w-9 h-9 rounded-full kairo-recessed hover:border-[var(--kairo-border-strong)] inline-flex items-center justify-center transition cursor-pointer shrink-0"
+              title={themeMode === 'dark' ? 'สลับเป็นธีมสว่าง (Warm Alabaster)' : 'สลับเป็นธีมมืด (Obsidian Velvet)'}
+              aria-label={themeMode === 'dark' ? 'สลับเป็นธีมสว่าง' : 'สลับเป็นธีมมืด'}
             >
-              <RefreshCw
-                className={`w-4 h-4 text-[#00B843] ${loadingMarket ? 'animate-spin' : ''}`}
-              />
+              {themeMode === 'dark' ? (
+                <Sun className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Moon className="w-4 h-4 text-indigo-600" />
+              )}
             </motion.button>
 
             <button
@@ -2266,36 +2320,56 @@ export const App: React.FC = () => {
                 setSettingsInitialTab('GENERAL');
                 setShowSettingsModal(true);
               }}
-              className="w-9 h-9 rounded-full bg-[#F4F6FA] hover:bg-[#EAEFF5] border border-[#E5EAF0] text-[#475569] hover:text-[#111111] flex items-center justify-center transition cursor-pointer shrink-0"
-              title="ตั้งค่าแอป ตัวอักษร และย้ายข้อมูล QR"
+              className="relative w-9 h-9 rounded-full kairo-recessed hover:border-[var(--kairo-border-strong)] text-[var(--kairo-ink-secondary)] hover:text-[var(--kairo-ink)] flex items-center justify-center transition cursor-pointer shrink-0"
+              title="ตั้งค่าแอป, Kairo Core AI และซิงก์ข้อมูล"
               aria-label="ตั้งค่าแอป"
             >
               <Settings className="w-4 h-4" />
+              {hasAppUpdate && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              )}
             </button>
 
-            <button
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.93 }}
               onClick={() => setShowAlertCenter(true)}
-              className="relative w-9 h-9 rounded-full bg-[#111111] hover:bg-[#262626] text-white flex items-center justify-center transition cursor-pointer shrink-0"
-              title="ศูนย์แจ้งเตือน"
+              className="relative w-9 h-9 rounded-full kairo-recessed hover:border-[var(--kairo-border-strong)] text-[var(--kairo-ink-secondary)] hover:text-[var(--kairo-ink)] flex items-center justify-center transition cursor-pointer shrink-0"
+              title="ศูนย์แจ้งเตือนราคา"
               aria-label="ศูนย์แจ้งเตือน"
             >
-              <Bell className="w-4 h-4 text-[#5DF591]" />
+              <Bell className="w-4 h-4" />
               {(unreadCount > 0 || activeAlertsCount > 0) && (
                 <span
-                  className={`absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full text-[9px] font-black flex items-center justify-center border-2 border-white ${
+                  className={`absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full text-[9px] font-black flex items-center justify-center border-2 border-[var(--kairo-surface)] ${
                     unreadCount > 0
-                      ? 'bg-[#EB3B5A] text-white'
-                      : 'bg-[#5DF591] text-[#111111]'
+                      ? 'bg-rose-500 text-white'
+                      : 'bg-emerald-500 text-slate-950'
                   }`}
                 >
                   {unreadCount > 0 ? unreadCount : activeAlertsCount}
                 </span>
               )}
-            </button>
+            </motion.button>
           </div>
         </div>
       </header>
+
+      {/* EDGE-TO-EDGE LIVE MARKET TAPE + SESSION COUNTDOWN + REAL FEED LATENCY */}
+      <LiveMarketTape
+        pulse={marketPulse}
+        feedLatencyMs={feedLatencyMs}
+        isOnline={isOnline}
+        activeCategory={categoryFilter}
+        onSelectCategory={(cat) => {
+          selectAssetAndSyncHash(null);
+          setActiveTab('STOCKS');
+          setActivePreset(null);
+          setCategoryFilter(cat);
+          setPage(1);
+        }}
+      />
 
       {/* Live Toast Banner */}
       <AnimatePresence>
@@ -2374,6 +2448,12 @@ export const App: React.FC = () => {
                       ''
                     }
                     geminiApiKey={prefs.geminiApiKey}
+                    kairoAIConfig={appSettings.kairoAI}
+                    economicEvents={economicEvents}
+                    onOpenAISettings={() => {
+                      setSettingsInitialTab('AI');
+                      setShowSettingsModal(true);
+                    }}
                     onSaveGeminiKey={(key) =>
                       updatePrefs((p) => ({ ...p, geminiApiKey: key || undefined }))
                     }
@@ -2396,30 +2476,48 @@ export const App: React.FC = () => {
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.18 }}
               >
-                <SignalScannerView
-                  items={items}
-                  loading={loadingMarket}
-                  clocks={clocks}
-                  marketPulse={marketPulse}
-                  counts={counts}
-                  categoryTotals={categoryTotals}
-                  filteredTotal={filteredTotal}
-                  hasMore={hasMore}
-                  portfolioSummary={portfolioSummary}
-                  categoryFilter={categoryFilter}
-                  sectorFilter={sectorFilter}
-                  signalFilter={signalFilter}
-                  watchlist={prefs.watchlist}
-                  costNotes={prefs.costNotes}
-                  assetMemos={prefs.assetMemos || {}}
-                  displayCurrency={appSettings.displayCurrency}
-                  usdThbRate={usdThbRate}
-                  onToggleDisplayCurrency={() =>
-                    handleUpdateAppSettings({
-                      displayCurrency:
-                        appSettings.displayCurrency === 'THB' ? 'NATIVE' : 'THB',
-                    })
-                  }
+                  <SignalScannerView
+                    items={items}
+                    loading={loadingMarket}
+                    lastUpdated={lastUpdated}
+                    onRefreshMarket={() => fetchUniverse(true)}
+                    clocks={clocks}
+                    marketPulse={marketPulse}
+                    counts={counts}
+                    categoryTotals={categoryTotals}
+                    filteredTotal={filteredTotal}
+                    hasMore={hasMore}
+                    portfolioSummary={portfolioSummary}
+                    categoryFilter={categoryFilter}
+                    sectorFilter={sectorFilter}
+                    signalFilter={signalFilter}
+                    quantFilters={quantFilters}
+                    onToggleQuantFilter={handleToggleQuantFilter}
+                    onClearQuantFilters={() => {
+                      setQuantFilters([]);
+                      setPage(1);
+                    }}
+                    watchlist={prefs.watchlist}
+                    costNotes={prefs.costNotes}
+                    assetMemos={prefs.assetMemos || {}}
+                    displayCurrency={appSettings.displayCurrency}
+                    usdThbRate={usdThbRate}
+                    kairoAIConfig={appSettings.kairoAI}
+                    geminiApiKey={prefs.geminiApiKey}
+                    economicEvents={economicEvents}
+                    onOpenAISettings={() => {
+                      setSettingsInitialTab('AI');
+                      setShowSettingsModal(true);
+                    }}
+                    onQuickSetPlanAlerts={(asset, tp1, sl) =>
+                      handleQuickCreatePlanAlerts(asset, tp1, sl)
+                    }
+                    onToggleDisplayCurrency={() =>
+                      handleUpdateAppSettings({
+                        displayCurrency:
+                          appSettings.displayCurrency === 'THB' ? 'NATIVE' : 'THB',
+                      })
+                    }
                   onQuickStarIds={handleQuickStarIds}
                   onClearAllFilters={handleClearAllFilters}
                   activePreset={activePreset}
@@ -2451,6 +2549,9 @@ export const App: React.FC = () => {
                   }}
                   onLoadMore={() => setPage((p) => p + 1)}
                   onSelectAsset={(a) => selectAssetAndSyncHash(a)}
+                  onInspectAssetIdChange={(id) => {
+                    inspectedAssetIdRef.current = id;
+                  }}
                   onOpenPortfolio={() => setActiveTab('PORTFOLIO')}
                   onToggleWatchlist={handleToggleWatchlist}
                   onQuickCreateAlert={(a) => setAssetAlertModal(a)}
@@ -2537,8 +2638,8 @@ export const App: React.FC = () => {
           </AnimatePresence>
 
           {/* Subtle Copyright & Risk Disclaimer Footer */}
-          <footer className="mt-8 pt-4 border-t border-[#E5EAF0]/70 space-y-1.5 text-center">
-            <div className="flex items-center justify-center gap-2 text-[11px] font-semibold text-[#94A3B8] flex-wrap">
+          <footer className="mt-8 pt-4 border-t border-[var(--kairo-border)] space-y-1.5 text-center">
+            <div className="flex items-center justify-center gap-2 text-[11px] font-semibold text-[var(--kairo-ink-subtle)] flex-wrap">
               <span>© {new Date().getFullYear()} Mr.KAJORN</span>
               <span>•</span>
               <span>KairoPro — สงวนลิขสิทธิ์</span>
@@ -2546,25 +2647,25 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowUpdateModal(true)}
-                className="hover:text-[#111111] underline decoration-dotted underline-offset-2 transition cursor-pointer tabular-nums"
+                className="hover:text-[var(--kairo-ink)] underline decoration-dotted underline-offset-2 transition cursor-pointer tabular-nums"
               >
                 v{APP_VERSION} (อัปเดตซอฟต์แวร์)
               </button>
             </div>
-            <p className="text-[10px] text-[#94A3B8] font-medium leading-relaxed max-w-2xl mx-auto">
+            <p className="text-[10px] text-[var(--kairo-ink-subtle)] font-medium leading-relaxed max-w-2xl mx-auto">
               คำเตือน: การลงทุนมีความเสี่ยง ข้อมูล กราฟ และสัญญาณวิเคราะห์ AI ในแอปนี้เป็นเพียงเครื่องมือประกอบการศึกษาและตัดสินใจเท่านั้น โปรดศึกษาข้อมูลและพิจารณาความเสี่ยงด้วยตนเองก่อนตัดสินใจลงทุนทุกครั้ง
             </p>
           </footer>
         </main>
       </div>
 
-      {/* UNIVERSAL FLOATING BOTTOM NAVIGATION DOCK (RESPONSIVE FOR iPHONE & ANDROID & DESKTOP) */}
+      {/* UNIVERSAL FLOATING GLASS BOTTOM NAVIGATION DOCK */}
       <div className="fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] inset-x-0 z-30 flex justify-center px-3 pointer-events-none">
         <motion.nav
           initial={{ y: 24, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-          className="pointer-events-auto w-full max-w-[440px] bg-white/95 backdrop-blur-xl border border-[#E2E8F0] rounded-3xl sm:rounded-full p-1.5 shadow-[0_12px_36px_rgba(15,23,42,0.12)] grid grid-cols-4 gap-1"
+          transition={KAIRO_SPRING_SNAPPY}
+          className="pointer-events-auto w-full max-w-[460px] kairo-dock-shell rounded-3xl sm:rounded-full p-1.5 grid grid-cols-4 gap-1"
         >
           {navItems.map((tab) => {
             const active = !selectedAsset && activeTab === tab.id;
@@ -2573,7 +2674,7 @@ export const App: React.FC = () => {
                 key={tab.id}
                 type="button"
                 whileHover={{ scale: active ? 1 : 1.03 }}
-                whileTap={{ scale: 0.93 }}
+                whileTap={{ scale: 0.94 }}
                 onMouseEnter={() => {
                   if (tab.id === 'PORTFOLIO') void preloadPortfolioView();
                   else if (tab.id === 'TOOLS') void preloadToolsView();
@@ -2589,17 +2690,17 @@ export const App: React.FC = () => {
                   selectAssetAndSyncHash(null);
                   setActiveTab(tab.id);
                 }}
-                className={`relative py-2 px-1.5 sm:px-2.5 rounded-2xl sm:rounded-full flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 transition-colors cursor-pointer ${
+                className={`relative py-2 px-1.5 sm:px-3 rounded-2xl sm:rounded-full flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 transition-colors cursor-pointer ${
                   active
-                    ? 'text-[#5DF591]'
-                    : 'text-[#64748B] hover:text-[#111111]'
+                    ? 'text-white'
+                    : 'text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)]'
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId="kairo-nav-pill"
-                    transition={{ type: 'spring', stiffness: 440, damping: 32 }}
-                    className="absolute inset-0 rounded-2xl sm:rounded-full kairo-spring-pill shadow-sm -z-10"
+                    transition={KAIRO_SPRING_SNAPPY}
+                    className="absolute inset-0 rounded-2xl sm:rounded-full kairo-ai-gradient shadow-[0_6px_18px_-4px_rgba(37,99,235,0.5)] -z-10"
                   />
                 )}
                 <span className="relative z-10 flex items-center justify-center">{tab.icon}</span>
@@ -2607,12 +2708,12 @@ export const App: React.FC = () => {
                   {tab.label}
                 </span>
                 {tab.badge !== undefined && (
-                  <span className="z-10 absolute top-1 right-2 sm:static min-w-[15px] h-[15px] sm:h-4 px-1 rounded-full bg-[#5DF591] text-[#111111] text-[9px] font-black flex items-center justify-center">
+                  <span className="z-10 absolute top-1 right-2 sm:static min-w-[16px] h-[16px] px-1 rounded-full bg-emerald-400 text-slate-950 text-[9px] font-black flex items-center justify-center">
                     {tab.badge}
                   </span>
                 )}
                 {tab.dot && !active && (
-                  <span className="z-10 absolute top-1.5 right-2.5 sm:static w-1.5 h-1.5 rounded-full bg-[#00C853] shrink-0 animate-pulse" />
+                  <span className="z-10 absolute top-1.5 right-2.5 sm:static w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0 animate-pulse" />
                 )}
               </motion.button>
             );
@@ -2717,6 +2818,9 @@ export const App: React.FC = () => {
             themeMode={themeMode}
             onToggleTheme={() => setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'))}
             prefs={prefs}
+            onSaveGeminiKey={(key) =>
+              updatePrefs((p) => ({ ...p, geminiApiKey: key || undefined }))
+            }
             trades={trades}
             onImportSyncedPrefs={(data) => {
               void handleImportSyncedPrefs(data);
@@ -2780,6 +2884,7 @@ export const App: React.FC = () => {
         )}
       </AnimatePresence>
     </div>
+    </MotionConfig>
   );
 };
 

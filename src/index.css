@@ -1,45 +1,138 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ═══════════════════════════════════════════════════════════════════════
+   KairoPro — "Nordic Slate & Deep Ocean" Cohesive Tonal Design System
+   Analogous Cool-Slate -> Steel-Blue -> Ocean-Teal Palette (Zero Color Clash)
+   Light ("Nordic Porcelain") & Dark ("Midnight Slate")
+   ═══════════════════════════════════════════════════════════════════════ */
 :root {
-  --kairo-svg-track: #EAEFF5;
-  --kairo-svg-grid: #EEF2F6;
-  --kairo-svg-grid-fx: #E9EEF5;
-  --kairo-svg-radar-grid: #E5EAF0;
-  --kairo-svg-stroke-white: #FFFFFF;
-  --kairo-svg-text: #111111;
-  --kairo-svg-text-muted: #64748B;
-  --kairo-svg-text-sub: #475569;
-  --kairo-svg-card-bg: #FFFFFF;
-  --kairo-svg-accent: #00B843;
-  --kairo-svg-accent-fx: #00C853;
-  --kairo-svg-danger: #EB3B5A;
-  --kairo-svg-sky: #0284C7;
-  --kairo-svg-rsi-overbought: #FDA4AF;
-  --kairo-svg-rsi-dot-neutral: #111111;
-  --kairo-svg-radar-fill-opacity: 0.36;
-  --kairo-svg-crosshair: rgba(17, 17, 17, 0.22);
+  /* Core Surfaces — Smooth Tonal Steps on Hue 216° */
+  --kairo-bg: #EEF2F7;
+  --kairo-bg-mesh-a: rgba(40, 85, 168, 0.045);
+  --kairo-bg-mesh-b: rgba(42, 126, 158, 0.04);
+  --kairo-surface: #FBFDFF;
+  --kairo-surface-hover: #FFFFFF;
+  --kairo-surface-muted: #E6ECF4;
+  --kairo-surface-recessed: #E5ECF5;
+  --kairo-surface-subtle: #DCE4F0;
+  --kairo-glass: rgba(251, 253, 255, 0.86);
+  --kairo-glass-strong: rgba(251, 253, 255, 0.94);
+
+  /* Tinted Slate Borders & Specular Rim */
+  --kairo-border: rgba(24, 46, 80, 0.10);
+  --kairo-border-strong: rgba(24, 46, 80, 0.20);
+  --kairo-specular: rgba(255, 255, 255, 0.92);
+
+  /* Typography — Guaranteed WCAG AA/AAA Contrast */
+  --kairo-ink: #0E1A2B;
+  --kairo-ink-secondary: #324663;
+  --kairo-ink-muted: #4C6280;
+  --kairo-ink-subtle: #5E7391;
+
+  /* Analogous Primary Accent (Deep Cobalt -> Ocean Teal) */
+  --kairo-accent: #2754A6;
+  --kairo-accent-hover: #1F458C;
+  --kairo-accent-soft: rgba(39, 84, 166, 0.10);
+  --kairo-brand: #0F9670;
+  --kairo-brand-bright: #16A87E;
+  --kairo-ai-from: #234B96;
+  --kairo-ai-via: #2F61B5;
+  --kairo-ai-to: #277B9B;
+
+  /* Refined Semantic Financial Accents (Desaturated to Harmonize) */
+  --kairo-profit: #0F9670;
+  --kairo-loss: #C83E56;
+  --kairo-caution: #B47415;
+
+  /* Multi-layer Soft Depth Shadows */
+  --kairo-shadow-card: 0 1px 2px rgba(14, 26, 43, 0.04), 0 6px 20px -8px rgba(14, 26, 43, 0.08);
+  --kairo-shadow-elevated: 0 4px 12px -2px rgba(14, 26, 43, 0.07), 0 18px 38px -12px rgba(14, 26, 43, 0.13);
+  --kairo-shadow-dock: 0 12px 32px -6px rgba(14, 26, 43, 0.15), 0 0 0 1px rgba(24, 46, 80, 0.08);
+
+  /* Data Visualization SVG Tokens */
+  --kairo-svg-track: #DCE4F0;
+  --kairo-svg-grid: #E6EDF6;
+  --kairo-svg-grid-fx: #E2EAF4;
+  --kairo-svg-radar-grid: #D7E1EE;
+  --kairo-svg-stroke-white: #FBFDFF;
+  --kairo-svg-text: #0E1A2B;
+  --kairo-svg-text-muted: #4C6280;
+  --kairo-svg-text-sub: #324663;
+  --kairo-svg-card-bg: #FBFDFF;
+  --kairo-svg-accent: #0F9670;
+  --kairo-svg-accent-fx: #16A87E;
+  --kairo-svg-danger: #C83E56;
+  --kairo-svg-sky: #277B9B;
+  --kairo-svg-rsi-overbought: #DC5A70;
+  --kairo-svg-rsi-dot-neutral: #0E1A2B;
+  --kairo-svg-radar-fill-opacity: 0.30;
+  --kairo-svg-crosshair: rgba(14, 26, 43, 0.24);
 }
 
 html.dark {
   color-scheme: dark;
-  --kairo-svg-track: #262626;
-  --kairo-svg-grid: #222222;
-  --kairo-svg-grid-fx: #222222;
-  --kairo-svg-radar-grid: #2E2E2E;
-  --kairo-svg-stroke-white: #141414;
-  --kairo-svg-text: #F5F5F5;
-  --kairo-svg-text-muted: #A3A3A3;
-  --kairo-svg-text-sub: #A3A3A3;
-  --kairo-svg-card-bg: #141414;
-  --kairo-svg-accent: #5DF591;
-  --kairo-svg-accent-fx: #5DF591;
-  --kairo-svg-danger: #FB7185;
-  --kairo-svg-sky: #38BDF8;
-  --kairo-svg-rsi-overbought: #FB7185;
-  --kairo-svg-rsi-dot-neutral: #F5F5F5;
+  /* Midnight Slate — Smooth Tonal Steps on Hue 220° */
+  --kairo-bg: #0B111C;
+  --kairo-bg-mesh-a: rgba(66, 128, 224, 0.08);
+  --kairo-bg-mesh-b: rgba(45, 148, 178, 0.065);
+  --kairo-surface: #121B2B;
+  --kairo-surface-hover: #172337;
+  --kairo-surface-muted: #0E1624;
+  --kairo-surface-recessed: #0E1624;
+  --kairo-surface-subtle: #1B2840;
+  --kairo-glass: rgba(14, 22, 36, 0.86);
+  --kairo-glass-strong: rgba(14, 22, 36, 0.94);
+
+  /* Tinted Slate Hairline Borders & Top Specular Rim */
+  --kairo-border: rgba(166, 194, 235, 0.11);
+  --kairo-border-strong: rgba(166, 194, 235, 0.22);
+  --kairo-specular: rgba(196, 218, 250, 0.07);
+
+  /* Typography — Soft Porcelain to Mist Slate (Zero Glare, >= 4.7:1) */
+  --kairo-ink: #EEF4FC;
+  --kairo-ink-secondary: #C5D4E8;
+  --kairo-ink-muted: #90A6C4;
+  --kairo-ink-subtle: #7890AF;
+
+  /* Analogous Primary Accent (Luminous Steel Blue -> Ocean Teal) */
+  --kairo-accent: #4E82E5;
+  --kairo-accent-hover: #6494F0;
+  --kairo-accent-soft: rgba(78, 130, 229, 0.15);
+  --kairo-brand: #30C596;
+  --kairo-brand-bright: #46D9AA;
+  --kairo-ai-from: #2C5BC0;
+  --kairo-ai-via: #3A72D2;
+  --kairo-ai-to: #2B8AA8;
+
+  /* Refined Semantic Financial Accents */
+  --kairo-profit: #30C596;
+  --kairo-loss: #EB6B80;
+  --kairo-caution: #E5AF52;
+
+  /* Deep Tonal Shadows */
+  --kairo-shadow-card: inset 0 1px 0 rgba(196, 218, 250, 0.06), 0 8px 26px -10px rgba(3, 7, 15, 0.62);
+  --kairo-shadow-elevated: inset 0 1px 0 rgba(196, 218, 250, 0.09), 0 18px 44px -12px rgba(3, 7, 15, 0.78);
+  --kairo-shadow-dock: inset 0 1px 0 rgba(196, 218, 250, 0.10), 0 16px 38px -6px rgba(3, 7, 15, 0.84);
+
+  /* Data Visualization SVG Tokens */
+  --kairo-svg-track: #1F2D45;
+  --kairo-svg-grid: #192539;
+  --kairo-svg-grid-fx: #192539;
+  --kairo-svg-radar-grid: #25344E;
+  --kairo-svg-stroke-white: #121B2B;
+  --kairo-svg-text: #EEF4FC;
+  --kairo-svg-text-muted: #90A6C4;
+  --kairo-svg-text-sub: #C5D4E8;
+  --kairo-svg-card-bg: #121B2B;
+  --kairo-svg-accent: #30C596;
+  --kairo-svg-accent-fx: #30C596;
+  --kairo-svg-danger: #EB6B80;
+  --kairo-svg-sky: #5BA8D6;
+  --kairo-svg-rsi-overbought: #EB6B80;
+  --kairo-svg-rsi-dot-neutral: #EEF4FC;
   --kairo-svg-radar-fill-opacity: 0.26;
-  --kairo-svg-crosshair: rgba(163, 163, 163, 0.38);
+  --kairo-svg-crosshair: rgba(197, 212, 232, 0.36);
 }
 
 @layer base {
@@ -48,21 +141,32 @@ html.dark {
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
     overscroll-behavior-y: none;
+    background-color: var(--kairo-bg);
   }
 
   body {
     font-family: 'Plus Jakarta Sans', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
-    background-color: #F4F6FA;
-    color: #111111;
+    background-color: var(--kairo-bg);
+    background-image:
+      radial-gradient(ellipse 80% 50% at 12% -8%, var(--kairo-bg-mesh-a), transparent 65%),
+      radial-gradient(ellipse 70% 45% at 88% -6%, var(--kairo-bg-mesh-b), transparent 65%);
+    background-attachment: fixed;
+    color: var(--kairo-ink);
+    caret-color: var(--kairo-ai-from);
     letter-spacing: -0.01em;
     margin: 0;
     padding: 0;
     touch-action: manipulation;
   }
 
-  html.dark body {
-    background-color: #0A0A0A;
-    color: #F5F5F5;
+  ::selection {
+    background-color: rgba(37, 99, 235, 0.2);
+    color: var(--kairo-ink);
+  }
+
+  html.dark ::selection {
+    background-color: rgba(96, 165, 250, 0.3);
+    color: #FFFFFF;
   }
 
   button:focus,
@@ -76,21 +180,20 @@ html.dark {
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid #00B843;
+    outline: 2px solid var(--kairo-ai-from);
     outline-offset: 2px;
   }
 
-  /* Crisp touch & momentum scroll feel */
   .overscroll-contain {
     -webkit-overflow-scrolling: touch;
   }
 
-  /* Smooth global surface transitions for theme toggle & micro-interactions */
   body,
   header,
   nav,
   section {
-    transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transition:
+      background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
       border-color 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
@@ -104,15 +207,84 @@ html.dark {
   }
 }
 
-/* Sliding Framer Motion Spring Pills — Razor-sharp contrast in both Light & Dark Mode */
-.kairo-spring-pill {
-  background-color: #111111;
-}
-html.dark .kairo-spring-pill {
-  background-color: #2C2C30 !important;
-  border: 1px solid #3F3F46;
+/* ── Luminous Atelier Surface Utilities ─────────────────────────────────── */
+.kairo-surface {
+  background-color: var(--kairo-surface);
+  border: 1px solid var(--kairo-border);
+  box-shadow: var(--kairo-shadow-card);
 }
 
+.kairo-surface-interactive {
+  background-color: var(--kairo-surface);
+  border: 1px solid var(--kairo-border);
+  box-shadow: var(--kairo-shadow-card);
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.kairo-surface-interactive:hover {
+  background-color: var(--kairo-surface-hover);
+  border-color: var(--kairo-border-strong);
+  box-shadow: var(--kairo-shadow-elevated);
+}
+
+.kairo-recessed {
+  background-color: var(--kairo-surface-muted);
+  border: 1px solid var(--kairo-border);
+}
+
+/* Open-Canvas Institutional Split-Workbench Utilities (Zero Nested-Box Clutter) */
+.kairo-workbench-band {
+  background-color: var(--kairo-surface);
+  border-bottom: 1px solid var(--kairo-border);
+}
+
+.kairo-row-interactive {
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.kairo-row-interactive:hover {
+  background-color: var(--kairo-surface-recessed);
+}
+
+@keyframes kairo-tick-ripple {
+  0%   { transform: translate(-50%, -50%) scale(0.75); opacity: 0.72; }
+  100% { transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
+}
+.kairo-tick-ripple {
+  animation: kairo-tick-ripple 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kairo-glass-bar {
+  background-color: var(--kairo-glass);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border-color: var(--kairo-border);
+}
+
+.kairo-dock-shell {
+  background-color: var(--kairo-glass-strong);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  border: 1px solid var(--kairo-border);
+  box-shadow: var(--kairo-shadow-dock);
+}
+
+.kairo-ai-gradient {
+  background: linear-gradient(135deg, var(--kairo-ai-from) 0%, var(--kairo-ai-via) 55%, var(--kairo-ai-to) 100%);
+}
+
+/* Sliding Framer Motion Spring Pills — Unified Deep Ocean Cobalt */
+.kairo-spring-pill {
+  background-color: var(--kairo-accent);
+}
+html.dark .kairo-spring-pill {
+  background-color: var(--kairo-accent) !important;
+  border: 1px solid rgba(147, 197, 253, 0.3);
+}
+
+/* Crisp themed scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -121,17 +293,17 @@ html.dark .kairo-spring-pill {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.35);
+  background: rgba(100, 116, 139, 0.32);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.55);
+  background: rgba(71, 85, 105, 0.54);
 }
 html.dark ::-webkit-scrollbar-thumb {
-  background: rgba(163, 163, 163, 0.26);
+  background: rgba(148, 163, 184, 0.24);
 }
 html.dark ::-webkit-scrollbar-thumb:hover {
-  background: rgba(163, 163, 163, 0.45);
+  background: rgba(148, 163, 184, 0.42);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -143,11 +315,11 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
-   KairoPro Neutral Black & Gray Dark Mode (Zero navy/blue tint; Light Mode 100% original)
-   Syncs ALL sections including .kairo-news-card cleanly to active theme!
+   Backward-Compatible Midnight Slate Dark Mode Overrides
+   (Ensures secondary modals & legacy utilities match Midnight Slate seamlessly)
    ═══════════════════════════════════════════════════════════════════════ */
-html.dark body :where([class*="bg-[#F6F8FB]"]) {
-  background-color: #0A0A0A;
+html.dark body :where([class*="bg-[#F6F8FB]"], [class*="bg-[#F3F5FA]"]) {
+  background-color: #0B111C;
 }
 
 html.dark body :where(
@@ -158,11 +330,11 @@ html.dark body :where(
   [class~="bg-white/60"],
   [class*="bg-[#FCFDFE]"]
 ) {
-  background-color: #141414;
+  background-color: #121B2B;
 }
 
 html.dark body :where([class~="hover:bg-white"]:hover, [class~="hover:bg-[#FCFDFE]"]:hover) {
-  background-color: #1C1C1C;
+  background-color: #172337;
 }
 
 html.dark body :where(
@@ -170,7 +342,7 @@ html.dark body :where(
   [class*="bg-[#F4F6FA]"],
   [class*="bg-[#F3F5F8]"]
 ) {
-  background-color: #1A1A1C;
+  background-color: #0E1624;
 }
 
 html.dark body :where(
@@ -179,7 +351,7 @@ html.dark body :where(
   [class*="bg-[#F1F4F8]"],
   [class*="bg-[#EEF2F7]"]
 ) {
-  background-color: #242428;
+  background-color: #1B2840;
 }
 
 html.dark body :where(
@@ -188,11 +360,11 @@ html.dark body :where(
   [class*="bg-[#E5EAF0]"],
   [class*="bg-[#E2E8F0]"]
 ) {
-  background-color: #2E2E32;
+  background-color: #22324D;
 }
 
 html.dark body :where([class*="bg-[#CBD5E1]"]) {
-  background-color: #52525B;
+  background-color: #364B6B;
 }
 
 html.dark body :where(
@@ -203,39 +375,39 @@ html.dark body :where(
   [class~="hover:bg-[#F6F8FB]"]:hover,
   [class~="hover:bg-[#CBD5E1]"]:hover
 ) {
-  background-color: #272729;
+  background-color: #1D2B42;
 }
 
-/* Semantic Status Surfaces & Track Fills (Dark Mode) */
+/* Semantic Status Surfaces (Dark Mode) */
 html.dark body :where([class*="bg-[#E8FBF0]"], [class*="bg-[#EEFCF3]"], [class*="bg-[#F3FCF7]"]) {
   background-color: rgba(16, 185, 129, 0.14);
 }
 html.dark body :where([class*="bg-[#BBF7D0]"], [class*="bg-[#A7F3D0]"]) {
-  background-color: rgba(16, 185, 129, 0.42);
+  background-color: rgba(16, 185, 129, 0.4);
 }
 html.dark body :where([class*="bg-[#FFF9EB]"], [class*="bg-[#FEF3C7]"], [class*="bg-[#FFFDF5]"], [class*="bg-[#FFFBF2]"], [class*="bg-[#FEF9C3]"]) {
-  background-color: rgba(250, 204, 21, 0.14);
+  background-color: rgba(245, 158, 11, 0.14);
 }
 html.dark body :where([class*="bg-[#FDE047]"]) {
-  background-color: rgba(250, 204, 21, 0.58);
+  background-color: rgba(250, 204, 21, 0.56);
 }
-html.dark body :where([class*="bg-[#FFF0F2]"], [class*="bg-[#FFF1F3]"], [class*="bg-[#FFE4E8]"], [class*="bg-[#FFF1F2]"], [class*="bg-[#FFF6F7]"], [class*="bg-[#FFF5F5]"]) {
+html.dark body :where([class*="bg-[#FFF0F2]"]:not([class*="hover:bg-[#FFF0F2]"]), [class*="bg-[#FFF1F3]"], [class*="bg-[#FFE4E8]"], [class*="bg-[#FFF1F2]"], [class*="bg-[#FFF6F7]"], [class*="bg-[#FFF5F5]"]) {
   background-color: rgba(244, 63, 94, 0.15);
 }
 html.dark body :where([class*="bg-[#FECDD3]"], [class*="bg-[#FDA4AF]"]) {
-  background-color: rgba(244, 63, 94, 0.46);
+  background-color: rgba(244, 63, 94, 0.44);
 }
 html.dark body :where([class*="bg-[#EFF6FF]"], [class*="bg-[#EEF2FF]"], [class*="bg-[#E0F2FE]"]) {
-  background-color: rgba(56, 189, 248, 0.13);
+  background-color: rgba(56, 189, 248, 0.14);
 }
 html.dark body :where([class*="bg-[#F3E8FF]"], [class*="bg-[#FAF7FF]"]) {
-  background-color: rgba(168, 85, 247, 0.15);
+  background-color: rgba(139, 92, 246, 0.16);
 }
 html.dark body :where([class*="bg-[#FFF7E0]"], [class*="bg-[#FFF7ED]"]) {
-  background-color: rgba(251, 146, 60, 0.14);
+  background-color: rgba(251, 146, 60, 0.15);
 }
 
-/* Borders (Pure Neutral Charcoal Gray) */
+/* Borders (Dark Mode) */
 html.dark body :where(
   [class*="border-[#EAEEF4]"],
   [class*="border-[#EEF2F6]"],
@@ -249,64 +421,62 @@ html.dark body :where(
   [class*="border-[#CFD8E3]"],
   [class*="border-[#CBD5E1]"]
 ) {
-  border-color: #2A2A2D;
+  border-color: rgba(255, 255, 255, 0.085);
 }
 html.dark body :where([class~="border-white"]) {
-  border-color: #141414;
+  border-color: #121620;
 }
 html.dark body :where([class*="border-[#BBF7D0]"], [class*="border-[#A7F3D0]"]) {
-  border-color: rgba(93, 245, 145, 0.35);
+  border-color: rgba(52, 211, 153, 0.35);
 }
 html.dark body :where([class*="border-[#FECDD3]"]) {
   border-color: rgba(251, 113, 133, 0.38);
 }
 html.dark body :where([class*="border-[#FDE68A]"], [class*="border-[#FDE047]"], [class*="border-[#CA8A04]"]) {
-  border-color: rgba(250, 204, 21, 0.45);
+  border-color: rgba(251, 191, 36, 0.42);
 }
 html.dark body :where([class*="border-[#BFDBFE]"]) {
-  border-color: rgba(56, 189, 248, 0.38);
+  border-color: rgba(96, 165, 250, 0.38);
 }
 html.dark body :where([class*="border-[#E9D5FF]"]) {
-  border-color: rgba(192, 132, 252, 0.38);
+  border-color: rgba(167, 139, 250, 0.38);
 }
 html.dark body :where([class*="divide-[#F1F5F9]"] > :not(:last-child), [class*="divide-[#F1F4F8]"] > :not(:last-child)) {
-  border-color: #2A2A2D;
+  border-color: rgba(255, 255, 255, 0.075);
 }
 
-/* Selected Dark Buttons / Pills (#111111) -> pure Charcoal Gray so they pop above #141414 cards */
 html.dark body :where(button.bg-\[\#111111\], a.bg-\[\#111111\], button[class*="bg-[#111111]/"]) {
-  background-color: #262629;
-  border-color: rgba(93, 245, 145, 0.45);
+  background-color: #1E2536;
+  border-color: rgba(96, 165, 250, 0.42);
 }
 html.dark body :where([class*="bg-[#111111]/95"]) {
-  background-color: #27272A !important;
-  border: 1px solid #3F3F46;
+  background-color: #1B2130 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 html.dark body :where(section.bg-\[\#111111\], header.bg-\[\#111111\], div.bg-\[\#111111\]) {
-  background-color: #111113;
-  border: 1px solid #2A2A2E;
+  background-color: #121620;
+  border: 1px solid rgba(255, 255, 255, 0.09);
 }
 
-/* Dark Mode indicator marker dots & live anchor pills on price tracks (pure White so they never vanish on dark bars!) */
 html.dark body span.rounded-full[class*="bg-[#111111]"]:not([class*="text-[#5DF591]"]):not([class*="text-[#FDA4AF]"]) {
-  background-color: #FFFFFF !important;
-  border-color: #141414 !important;
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.22), 0 2px 6px rgba(0, 0, 0, 0.7) !important;
+  background-color: #F8FAFC !important;
+  border-color: #121620 !important;
+  box-shadow: 0 0 0 3px rgba(248, 250, 252, 0.22), 0 2px 6px rgba(0, 0, 0, 0.7) !important;
 }
 html.dark body div[class*="rounded-full"][class*="bg-[#111111]"][class*="tabular-nums"] {
-  background-color: #F5F5F5 !important;
-  color: #111111 !important;
+  background-color: #F8FAFC !important;
+  color: #0F172A !important;
   border-color: transparent !important;
 }
 
-/* Neutral Gray Typography (Dark Mode) */
+/* Typography (Dark Mode) */
 html.dark body :where(
   [class*="text-[#111111]"],
   [class*="text-[#0F172A]"],
   [class*="text-[#1E293B]"],
   [class*="text-[#334155]"]
 ):not(.bg-\[\#5DF591\]):not(.bg-\[\#5DF591\] *) {
-  color: #F5F5F5;
+  color: #F8FAFC;
 }
 html.dark body :where(
   [class*="text-[#475569]"],
@@ -318,19 +488,17 @@ html.dark body :where(
   [class*="text-[#9AA1AB]"],
   [class*="text-[#94A3B8]"]
 ):not(.bg-\[\#5DF591\]):not(.bg-\[\#5DF591\] *) {
-  color: #A3A3A3;
+  color: #94A3B8;
 }
 html.dark body :where([class*="hover:text-[#111111]"]:hover):not(.bg-\[\#5DF591\]) {
   color: #FFFFFF;
 }
 
-/* Keep crisp dark ink inside bright mint pills */
 html.dark body .bg-\[\#5DF591\],
 html.dark body .bg-\[\#5DF591\] * {
-  color: #090909;
+  color: #090B10;
 }
 
-/* Luminous Status Typography (Dark Mode) */
 html.dark body :where(
   [class*="text-[#007A2D]"],
   [class*="text-[#047857]"],
@@ -340,22 +508,21 @@ html.dark body :where(
   [class*="text-[#00A83E]"],
   [class*="text-[#00B843]"]
 ) {
-  color: #5DF591;
+  color: #34D399;
 }
 html.dark body :where([class*="text-[#BE123C]"], [class*="text-[#E11D48]"]) {
   color: #FB7185;
 }
 html.dark body :where([class*="text-[#92400E]"], [class*="text-[#B45309]"], [class*="text-[#CA8A04]"], [class*="text-[#A16207]"]) {
-  color: #FDE047;
+  color: #FBBF24;
 }
 html.dark body :where([class*="text-[#1D4ED8]"], [class*="text-[#0284C7]"], [class*="text-[#4F46E5]"]) {
-  color: #38BDF8;
+  color: #60A5FA;
 }
 html.dark body :where([class*="text-[#7E22CE]"]) {
-  color: #C084FC;
+  color: #A78BFA;
 }
 
-/* Native form controls in dark mode */
 html.dark select,
 html.dark input,
 html.dark textarea {
@@ -364,21 +531,21 @@ html.dark textarea {
 
 /* ── Price Flash Animations ─────────────────────────── */
 @keyframes price-flash-up {
-  0%   { background-color: rgba(93, 245, 145, 0.38); color: #008531; transform: scale(1.03); }
-  45%  { background-color: rgba(93, 245, 145, 0.16); transform: scale(1.01); }
+  0%   { background-color: rgba(16, 185, 129, 0.34); color: #059669; transform: scale(1.03); }
+  45%  { background-color: rgba(16, 185, 129, 0.14); transform: scale(1.01); }
   100% { background-color: transparent; transform: scale(1); }
 }
 @keyframes price-flash-down {
-  0%   { background-color: rgba(235, 59, 90, 0.22); color: #BE123C; transform: scale(1.03); }
-  45%  { background-color: rgba(235, 59, 90, 0.10); transform: scale(1.01); }
+  0%   { background-color: rgba(225, 29, 72, 0.24); color: #E11D48; transform: scale(1.03); }
+  45%  { background-color: rgba(225, 29, 72, 0.1); transform: scale(1.01); }
   100% { background-color: transparent; transform: scale(1); }
 }
 .price-flash-up {
-  animation: price-flash-up 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: price-flash-up 0.85s cubic-bezier(0.22, 1, 0.36, 1);
   border-radius: 8px;
 }
 .price-flash-down {
-  animation: price-flash-down 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: price-flash-down 0.85s cubic-bezier(0.22, 1, 0.36, 1);
   border-radius: 8px;
 }
 
@@ -388,12 +555,12 @@ html.dark textarea {
   100% { background-position: 400px 0; }
 }
 .skeleton-shimmer {
-  background: linear-gradient(90deg, #EEF2F7 25%, #F8FAFC 50%, #EEF2F7 75%);
+  background: linear-gradient(90deg, #E9EEF6 25%, #F8FAFC 50%, #E9EEF6 75%);
   background-size: 800px 100%;
   animation: shimmer 1.4s infinite linear;
 }
 html.dark .skeleton-shimmer {
-  background: linear-gradient(90deg, #161618 25%, #222225 50%, #161618 75%);
+  background: linear-gradient(90deg, #151926 25%, #21283B 50%, #151926 75%);
   background-size: 800px 100%;
 }
 
@@ -411,7 +578,7 @@ html.dark .skeleton-shimmer {
   animation-play-state: paused;
 }
 
-/* ── Privacy Mode (Blur sensitive portfolio money figures; hover to peek) ── */
+/* ── Privacy Mode ────────────────────────────────────── */
 html.kairo-privacy-mode .kairo-private-amount {
   filter: blur(8px);
   user-select: none;

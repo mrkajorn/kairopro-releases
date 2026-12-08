@@ -829,6 +829,9 @@ function configureMarketCorsBypass() {
     'en.wikipedia.org',
     'th.wikipedia.org',
     'assets.parqet.com',
+    'assets.coincap.io',
+    'cdn.jsdelivr.net',
+    'bin.bnbstatic.com',
     'api.binance.com',
     'data-api.binance.vision',
     'forex-data-feed.swissquote.com',
@@ -842,6 +845,9 @@ function configureMarketCorsBypass() {
     'objects.githubusercontent.com',
     'raw.githubusercontent.com',
     'release-assets.githubusercontent.com',
+    'huggingface.co',
+    'hf.co',
+    'xethub.hf.co',
   ];
 
   session.defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
@@ -954,7 +960,7 @@ function buildNativeMenu() {
 
 async function createWindow() {
   const winState = loadWindowState();
-  const bgHex = desktopPrefs.themeMode === 'dark' ? '#0A0A0A' : '#F4F6FA';
+  const bgHex = desktopPrefs.themeMode === 'dark' ? '#0B111C' : '#EEF2F7';
 
   mainWindow = new BrowserWindow({
     x: winState.x,
@@ -1161,7 +1167,7 @@ ipcMain.handle('kairo:setTheme', (_event, mode) => {
   nativeTheme.themeSource = clean;
   if (mainWindow && !mainWindow.isDestroyed()) {
     try {
-      mainWindow.setBackgroundColor(clean === 'dark' ? '#0A0A0A' : '#F4F6FA');
+      mainWindow.setBackgroundColor(clean === 'dark' ? '#0B111C' : '#EEF2F7');
     } catch {}
   }
   return { ok: true };
@@ -1371,6 +1377,324 @@ ipcMain.handle('kairo:translateTexts', async (_event, texts) => {
     }
   }
   return out;
+});
+
+function validateAiEndpointUrlNode(rawUrl, kind) {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return { ok: false, reason: 'URL ว่างเปล่า' };
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, reason: 'รูปแบบ URL ไม่ถูกต้อง' };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, reason: 'ไม่อนุญาตให้ฝัง credentials ใน URL' };
+  }
+  const proto = parsed.protocol.toLowerCase();
+  const host = parsed.hostname.toLowerCase();
+  const bareHost = host.replace(/^\[|\]$/g, '');
+  const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '[::1]' || bareHost === '::1';
+  if (kind === 'LOCAL') {
+    if ((proto !== 'http:' && proto !== 'https:') || !isLoopback) {
+      return { ok: false, reason: 'Local LLM อนุญาตเฉพาะ http(s)://127.0.0.1 หรือ localhost เท่านั้น' };
+    }
+    return { ok: true, normalizedUrl: parsed.toString().replace(/\/+$/, '') };
+  }
+  const isPrivateOrReserved =
+    isLoopback ||
+    bareHost === '::' ||
+    /^0\./.test(bareHost) ||
+    /^127\./.test(bareHost) ||
+    /^10\./.test(bareHost) ||
+    /^192\.168\./.test(bareHost) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(bareHost) ||
+    /^169\.254\./.test(bareHost) ||
+    /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(bareHost) ||
+    /^(?:fc|fd)[0-9a-f]{2}:/i.test(bareHost) ||
+    /^fe[89ab][0-9a-f]:/i.test(bareHost) ||
+    /^::ffff:/i.test(bareHost);
+  if (proto !== 'https:' || isPrivateOrReserved) {
+    return { ok: false, reason: 'Cloud AI API ต้องใช้ https:// สาธารณะเท่านั้น' };
+  }
+  return { ok: true, normalizedUrl: parsed.toString().replace(/\/+$/, '') };
+}
+
+ipcMain.handle('kairo:invokeAI', async (_event, req) => {
+  try {
+    const rawUrl = String(req?.url || '');
+    const kind = req?.kind === 'LOCAL' ? 'LOCAL' : 'CLOUD';
+    const check = validateAiEndpointUrlNode(rawUrl, kind);
+    if (!check.ok) {
+      return { ok: false, status: 400, data: null, error: check.reason };
+    }
+    const method = req?.method === 'GET' ? 'GET' : 'POST';
+    const rawHeaders = req?.headers && typeof req.headers === 'object' ? req.headers : {};
+    const headers = { Accept: 'application/json' };
+    if (method === 'POST') headers['Content-Type'] = 'application/json';
+    for (const [k, v] of Object.entries(rawHeaders)) {
+      const lower = k.toLowerCase();
+      if (
+        (lower === 'authorization' || lower === 'x-api-key' || lower === 'http-referer' || lower === 'x-title') &&
+        typeof v === 'string' &&
+        v.trim()
+      ) {
+        headers[k] = v.trim();
+      }
+    }
+
+    const upstream = await fetch(check.normalizedUrl, {
+      method,
+      headers,
+      body: method === 'POST' ? JSON.stringify(req?.body ?? {}) : undefined,
+      redirect: 'error',
+      signal: AbortSignal.timeout(kind === 'LOCAL' ? 90_000 : 35_000),
+    });
+    const text = await upstream.text();
+    let parsedData = null;
+    try {
+      parsedData = text ? JSON.parse(text) : null;
+    } catch {
+      parsedData = { rawText: text.slice(0, 600) };
+    }
+    return {
+      ok: upstream.ok,
+      status: upstream.status,
+      data: parsedData,
+      error: upstream.ok ? undefined : parsedData?.error?.message || `HTTP ${upstream.status}`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 0,
+      data: null,
+      error: err?.message || 'Electron AI bridge error',
+    };
+  }
+});
+
+// ── Electron Native 1-Click Ollama Lifecycle IPC ─────────────────────────────
+let electronOllamaPullState = { status: 'IDLE', model: '', progressPct: 0, detail: '' };
+
+function findOllamaDesktopHost() {
+  const home = os.homedir();
+  const plat = process.platform;
+  if (plat === 'darwin') {
+    const appPaths = ['/Applications/Ollama.app', path.join(home, 'Applications', 'Ollama.app')];
+    const appBundle = appPaths.find((p) => fs.existsSync(p)) || null;
+    const binPaths = [
+      '/usr/local/bin/ollama',
+      '/opt/homebrew/bin/ollama',
+      path.join(home, 'Applications', 'Ollama.app', 'Contents', 'Resources', 'ollama'),
+      '/Applications/Ollama.app/Contents/Resources/ollama',
+    ];
+    const binaryPath = binPaths.find((p) => fs.existsSync(p)) || null;
+    return { installed: Boolean(appBundle || binaryPath), binaryPath, appBundle };
+  }
+  if (plat === 'win32') {
+    const localApp = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
+    const winBin = path.join(localApp, 'Programs', 'Ollama', 'ollama.exe');
+    const exists = fs.existsSync(winBin);
+    return { installed: exists, binaryPath: exists ? winBin : null, appBundle: null };
+  }
+  const linBin = ['/usr/local/bin/ollama', '/usr/bin/ollama'].find((p) => fs.existsSync(p)) || null;
+  return { installed: Boolean(linBin), binaryPath: linBin, appBundle: null };
+}
+
+async function probeElectronOllamaTags() {
+  try {
+    const r = await fetch('http://127.0.0.1:11434/api/tags', { signal: AbortSignal.timeout(1500) });
+    if (!r.ok) return { running: false, models: [] };
+    const j = await r.json();
+    const models = Array.isArray(j?.models)
+      ? j.models.map((m) => String(m?.name || '')).filter(Boolean)
+      : [];
+    return { running: true, models };
+  } catch {
+    return { running: false, models: [] };
+  }
+}
+
+ipcMain.handle('kairo:ollamaStatus', async () => {
+  const bin = findOllamaDesktopHost();
+  const probe = await probeElectronOllamaTags();
+  return {
+    installed: bin.installed || probe.running,
+    running: probe.running,
+    endpoint: 'http://127.0.0.1:11434/v1',
+    models: probe.models,
+    platform: process.platform,
+    binaryPath: bin.binaryPath,
+    canAutoInstall: process.platform === 'darwin' || process.platform === 'win32',
+  };
+});
+
+ipcMain.handle('kairo:ollamaStart', async () => {
+  const already = await probeElectronOllamaTags();
+  if (already.running) {
+    return { ok: true, running: true, message: 'Ollama กำลังทำงานอยู่แล้ว' };
+  }
+  const bin = findOllamaDesktopHost();
+  if (!bin.installed) {
+    return { ok: false, running: false, message: 'ยังไม่ได้ติดตั้ง Ollama บนเครื่องนี้' };
+  }
+  try {
+    if (process.platform === 'darwin' && bin.appBundle) {
+      const openErr = await shell.openPath(bin.appBundle);
+      if (openErr) return { ok: false, running: false, message: `เปิด Ollama.app ไม่สำเร็จ: ${openErr}` };
+    } else if (bin.binaryPath) {
+      const child = spawn(bin.binaryPath, ['serve'], { detached: true, stdio: 'ignore' });
+      child.unref();
+    }
+    for (let i = 0; i < 12; i++) {
+      await new Promise((r) => setTimeout(r, 600));
+      const check = await probeElectronOllamaTags();
+      if (check.running) {
+        return { ok: true, running: true, message: 'เปิด Ollama สำเร็จพร้อมใช้งานแล้ว' };
+      }
+    }
+    return { ok: false, running: false, message: 'สั่งเปิด Ollama แล้ว กรุณารอสักครู่แล้วกดรีเฟรช' };
+  } catch (err) {
+    return { ok: false, running: false, message: err?.message || 'เปิด Ollama ไม่สำเร็จ' };
+  }
+});
+
+ipcMain.handle('kairo:ollamaInstall', async () => {
+  const plat = process.platform;
+  if (plat !== 'darwin' && plat !== 'win32') {
+    await shell.openExternal('https://ollama.com/download');
+    return { ok: true, manualUrl: 'https://ollama.com/download', message: 'เปิดหน้าดาวน์โหลด Ollama ทางการแล้ว' };
+  }
+  try {
+    const dlUrl =
+      plat === 'darwin'
+        ? 'https://ollama.com/download/Ollama-darwin.zip'
+        : 'https://ollama.com/download/OllamaSetup.exe';
+    const resp = await fetch(dlUrl, { signal: AbortSignal.timeout(180_000) });
+    if (!resp.ok || !String(resp.url || '').startsWith('https://')) {
+      return { ok: false, manualUrl: 'https://ollama.com/download', message: `ดาวน์โหลดไม่สำเร็จหรือไม่ปลอดภัย (HTTP ${resp.status})` };
+    }
+    const buf = Buffer.from(await resp.arrayBuffer());
+    const validMagic =
+      plat === 'darwin'
+        ? buf.length >= 2 && buf[0] === 0x50 && buf[1] === 0x4b
+        : buf.length >= 2 && buf[0] === 0x4d && buf[1] === 0x5a;
+    if (!validMagic) {
+      return { ok: false, manualUrl: 'https://ollama.com/download', message: 'ไฟล์ที่ดาวน์โหลดไม่ผ่านการตรวจความถูกต้อง' };
+    }
+    const home = os.homedir();
+    if (plat === 'darwin') {
+      const zipPath = path.join(os.tmpdir(), `kairo-ollama-darwin-${Date.now()}.zip`);
+      const userAppsDir = path.join(home, 'Applications');
+      fs.mkdirSync(userAppsDir, { recursive: true });
+      fs.writeFileSync(zipPath, buf);
+      try {
+        await new Promise((resolve, reject) => {
+          const u = spawn('/usr/bin/unzip', ['-oq', zipPath, '-d', userAppsDir], { stdio: 'ignore' });
+          u.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`unzip exit ${code}`))));
+          u.on('error', reject);
+        });
+      } finally {
+        fs.promises.unlink(zipPath).catch(() => {});
+      }
+      const appTarget = path.join(userAppsDir, 'Ollama.app');
+      if (fs.existsSync(appTarget)) {
+        const openErr = await shell.openPath(appTarget);
+        if (openErr) {
+          return { ok: false, installed: true, running: false, message: `แตกไฟล์สำเร็จแต่เปิด Ollama.app ไม่สำเร็จ: ${openErr}` };
+        }
+        for (let i = 0; i < 12; i++) {
+          await new Promise((r) => setTimeout(r, 700));
+          const check = await probeElectronOllamaTags();
+          if (check.running) {
+            return { ok: true, installed: true, running: true, message: 'ติดตั้งและเปิด Ollama ที่ ~/Applications/Ollama.app สำเร็จแล้ว!' };
+          }
+        }
+        return { ok: true, installed: true, running: false, message: 'ติดตั้ง Ollama ที่ ~/Applications/Ollama.app แล้ว กรุณากดยืนยันหน้าต่างที่เปิดขึ้น' };
+      }
+    } else {
+      const dlDir = path.join(home, 'Downloads');
+      fs.mkdirSync(dlDir, { recursive: true });
+      const exePath = path.join(dlDir, 'OllamaSetup.exe');
+      fs.writeFileSync(exePath, buf);
+      const openErr = await shell.openPath(exePath);
+      if (openErr) {
+        return { ok: false, manualUrl: 'https://ollama.com/download', message: `ไม่สามารถเปิด OllamaSetup.exe ได้: ${openErr}` };
+      }
+      return { ok: true, installed: false, running: false, message: 'เปิดหน้าต่างติดตั้ง OllamaSetup.exe แล้ว ติดตั้งเสร็จแล้วกดรีเฟรชได้เลย' };
+    }
+  } catch (err) {
+    return { ok: false, manualUrl: 'https://ollama.com/download', message: err?.message || 'ติดตั้งไม่สำเร็จ' };
+  }
+});
+
+ipcMain.handle('kairo:ollamaPullStatus', async () => electronOllamaPullState);
+
+ipcMain.handle('kairo:ollamaPull', async (_event, rawModel) => {
+  const model = String(rawModel || '').trim();
+  if (!/^[a-z0-9][a-z0-9._:/-]{1,63}$/i.test(model) || model.includes('..') || model.startsWith('-') || model.startsWith('/')) {
+    return { ok: false, message: 'ชื่อโมเดลไม่ถูกต้อง' };
+  }
+  if (electronOllamaPullState.status === 'PULLING') {
+    return { ok: false, message: `กำลังดาวน์โหลดโมเดล ${electronOllamaPullState.model} อยู่ กรุณารอให้เสร็จก่อน` };
+  }
+  const probe = await probeElectronOllamaTags();
+  if (!probe.running) {
+    return { ok: false, message: 'Ollama ยังไม่ทำงาน กรุณากดเปิด Ollama ก่อนโหลดโมเดล' };
+  }
+  electronOllamaPullState = { status: 'PULLING', model, progressPct: 2, detail: `กำลังเชื่อมต่อเพื่อโหลด ${model}...` };
+  (async () => {
+    try {
+      const pullResp = await fetch('http://127.0.0.1:11434/api/pull', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: model, stream: true }),
+      });
+      if (!pullResp.ok || !pullResp.body) {
+        electronOllamaPullState = { status: 'ERROR', model, progressPct: 0, detail: 'โหลดโมเดลไม่สำเร็จ', error: `HTTP ${pullResp.status}` };
+        return;
+      }
+      const reader = pullResp.body.getReader();
+      const decoder = new TextDecoder();
+      let carry = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        carry += decoder.decode(value, { stream: true });
+        const lines = carry.split('\n');
+        carry = lines.pop() || '';
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          try {
+            const evt = JSON.parse(line);
+            if (evt.error) {
+              electronOllamaPullState = { status: 'ERROR', model, progressPct: 0, detail: String(evt.error), error: String(evt.error) };
+              await reader.cancel().catch(() => {});
+              return;
+            }
+            const pct =
+              typeof evt.total === 'number' && evt.total > 0 && typeof evt.completed === 'number'
+                ? Math.min(99, Math.max(1, Math.round((evt.completed / evt.total) * 100)))
+                : electronOllamaPullState.progressPct;
+            electronOllamaPullState = {
+              status: evt.status === 'success' ? 'DONE' : 'PULLING',
+              model,
+              progressPct: evt.status === 'success' ? 100 : pct,
+              detail: String(evt.status || `กำลังโหลด ${model}...`),
+            };
+          } catch {
+            // ignore
+          }
+        }
+      }
+      if (electronOllamaPullState.status === 'PULLING') {
+        electronOllamaPullState = { status: 'DONE', model, progressPct: 100, detail: `โหลดโมเดล ${model} สำเร็จพร้อมใช้งาน` };
+      }
+    } catch (e) {
+      electronOllamaPullState = { status: 'ERROR', model, progressPct: 0, detail: e?.message || 'การโหลดโมเดลขัดข้อง', error: e?.message };
+    }
+  })();
+  return { ok: true, message: `เริ่มดาวน์โหลดโมเดล ${model} แล้ว` };
 });
 
 app.whenReady().then(async () => {

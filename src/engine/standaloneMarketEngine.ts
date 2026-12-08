@@ -35,6 +35,67 @@ import { loadLocalPrefsSync, loadPrefsFromIdb, saveLocalPrefsSync, savePrefsToId
 import { getMineralConfig, MINERAL_COMMODITIES } from '../data/commodities';
 import { EconomicCalendarEvent, normalizeEconomicEvents } from './economicCalendar';
 import { mergeLiveTickIntoCandles, sanitizeCandles } from '../utils/candleSanitizer';
+import {
+  type BinanceTickerEntry,
+  getSafeBinanceUsdtPair,
+  isPlausibleLiveTick,
+  resolveSafeCryptoTick,
+} from '../utils/cryptoPriceGuard';
+import {
+  CRYPTO_REAL_NAMES,
+  getCryptoBaseTicker,
+  getCryptoDisplayName,
+} from '../utils/cryptoAssets';
+import {
+  matchesQuantScreenerFilters,
+  parseQuantFilterParam,
+} from '../utils/quantScreener';
+
+let standaloneBinCache: { expiresAt: number; map: Map<string, BinanceTickerEntry> } | null = null;
+let standaloneBinInFlight: Promise<Map<string, BinanceTickerEntry>> | null = null;
+
+async function fetchStandaloneBinanceSnapshot(): Promise<Map<string, BinanceTickerEntry>> {
+  const now = Date.now();
+  if (standaloneBinCache && standaloneBinCache.expiresAt > now) {
+    return standaloneBinCache.map;
+  }
+  if (standaloneBinInFlight) return standaloneBinInFlight;
+  standaloneBinInFlight = (async () => {
+    const urls = [
+      'https://data-api.binance.vision/api/v3/ticker/24hr',
+      'https://api.binance.com/api/v3/ticker/24hr',
+    ];
+    for (const u of urls) {
+      const r = await httpGetJson<any[]>(u, {}, 2600);
+      if (r.ok && Array.isArray(r.data) && r.data.length > 0) {
+        const map = new Map<string, BinanceTickerEntry>();
+        for (const row of r.data) {
+          const sym = String(row?.symbol || '');
+          if (!sym.endsWith('USDT')) continue;
+          const lp = parseFloat(row?.lastPrice);
+          if (!Number.isFinite(lp) || lp <= 0) continue;
+          const cp = parseFloat(row?.priceChangePercent);
+          const hp = parseFloat(row?.highPrice);
+          const lwp = parseFloat(row?.lowPrice);
+          map.set(sym, {
+            price: lp,
+            changePercent: Number.isFinite(cp) ? cp : 0,
+            high: Number.isFinite(hp) && hp > 0 ? hp : lp,
+            low: Number.isFinite(lwp) && lwp > 0 ? lwp : lp,
+          });
+        }
+        if (map.size > 20) {
+          standaloneBinCache = { expiresAt: Date.now() + 2000, map };
+          return map;
+        }
+      }
+    }
+    return standaloneBinCache?.map ?? new Map<string, BinanceTickerEntry>();
+  })().finally(() => {
+    standaloneBinInFlight = null;
+  });
+  return standaloneBinInFlight;
+}
 
 let econCalCache: { expiresAt: number; events: EconomicCalendarEvent[] } | null = null;
 import { getForexGlobalClockSummary } from '../utils/forexZones';
@@ -1105,7 +1166,7 @@ async function syncUniverseNow(force = false): Promise<void> {
             const qv = parseFloat(x.quoteVolume) || 0;
             const tvArr = new Array(30).fill(null);
             tvArr[0] = `${coin}USD`;
-            tvArr[1] = coin;
+            tvArr[1] = CRYPTO_REAL_NAMES[coin] || coin;
             tvArr[2] = 'BINANCE';
             tvArr[5] = lp;
             tvArr[6] = cp;
@@ -1118,6 +1179,7 @@ async function syncUniverseNow(force = false): Promise<void> {
             tvArr[15] = Math.max(lp * 0.015, (hp - lwp) * 0.4);
             tvArr[16] = hp;
             tvArr[17] = lwp;
+            tvArr[22] = `crypto/XTVC${getCryptoBaseTicker(coin)}`;
             tvArr[24] = qv;
             tvArr[26] = parseFloat(x.openPrice) || lp;
             tvArr[27] = hp;
@@ -1354,24 +1416,42 @@ async function syncUniverseNow(force = false): Promise<void> {
         'FRAXUSD',
         'USDPUSD',
         'RLUSDUSD',
+        'USD1USD',
+        'RWUSDUSD',
+        'USDSUSD',
+        'BFUSDUSD',
+        'GHOUSD',
+        'CRVUSDUSD',
       ]);
+      // Anchor Crypto rows to the live Binance USDT snapshot during 30s sync
+      // so prices never bounce between TradingView USD index and 1-sec Binance ticks.
+      const binanceSyncSnap =
+        cryptoRows.length > 0
+          ? await fetchStandaloneBinanceSnapshot().catch(
+              () => new Map<string, BinanceTickerEntry>()
+            )
+          : new Map<string, BinanceTickerEntry>();
+
       for (const r of cryptoRows) {
         const d = r.d;
-        const close = Number(d?.[5] ?? 0);
+        const tvClose = Number(d?.[5] ?? 0);
         const sym = String(d?.[0] || '').trim().toUpperCase();
-        if (!close || close <= 0 || !sym || STABLE_SKIP.has(sym)) continue;
+        if (!tvClose || tvClose <= 0 || !sym || STABLE_SKIP.has(sym)) continue;
+        const safeTick = resolveSafeCryptoTick(r.s, tvClose, binanceSyncSnap);
+        const close = safeTick ? safeTick.price : tvClose;
+        const chgPct = safeTick ? safeTick.changePercent : Number(d[6] ?? 0);
         const dec = close >= 100 ? 2 : close >= 1 ? 3 : close >= 0.01 ? 4 : 6;
         const mcap = typeof d[23] === 'number' && d[23] > 0 ? Number(d[23]) : null;
         const vol24 = typeof d[24] === 'number' && d[24] > 0 ? Number(d[24]) : Number(d[29] ?? 0) * close;
         const cItem: UniverseAssetItem = {
           id: r.s,
           symbol: sym,
-          name: `${String(d[1] || sym)} (${sym.replace(/USD$/, '')})`,
+          name: getCryptoDisplayName(sym, String(d[1] || '')),
           exchange: 'CRYPTO 24/7',
           category: 'CRYPTO',
           currency: 'USD',
           priceDecimals: dec,
-          logoid: d[22] ? String(d[22]) : null,
+          logoid: d[22] ? String(d[22]) : `crypto/XTVC${getCryptoBaseTicker(sym)}`,
           sector: 'Cryptocurrency',
           industry: 'Digital Assets',
           country: 'Global 24/7',
@@ -1389,8 +1469,18 @@ async function syncUniverseNow(force = false): Promise<void> {
           netMargin: null,
           debtToEquity: null,
           openPrice: typeof d[26] === 'number' && d[26] > 0 ? Number(d[26].toFixed(dec)) : null,
-          dayHigh: typeof d[27] === 'number' && d[27] > 0 ? Number(d[27].toFixed(dec)) : null,
-          dayLow: typeof d[28] === 'number' && d[28] > 0 ? Number(d[28].toFixed(dec)) : null,
+          dayHigh:
+            safeTick?.high && safeTick.high > 0
+              ? Number(safeTick.high.toFixed(dec))
+              : typeof d[27] === 'number' && d[27] > 0
+              ? Number(d[27].toFixed(dec))
+              : null,
+          dayLow:
+            safeTick?.low && safeTick.low > 0
+              ? Number(safeTick.low.toFixed(dec))
+              : typeof d[28] === 'number' && d[28] > 0
+              ? Number(d[28].toFixed(dec))
+              : null,
           volume: typeof d[29] === 'number' && d[29] >= 0 ? Number(d[29]) : null,
           avgVolume30d: null,
           epsBasicTTM: null,
@@ -1398,7 +1488,7 @@ async function syncUniverseNow(force = false): Promise<void> {
           priceToBook: null,
           beta1Y: null,
           price: Number(close.toFixed(dec)),
-          changePercent: Number(Number(d[6] ?? 0).toFixed(2)),
+          changePercent: Number(chgPct.toFixed(2)),
           high52w: Number(Number(d[16] ?? close).toFixed(dec)),
           low52w: Number(Number(d[17] ?? close).toFixed(dec)),
           session: 'OPEN',
@@ -3320,6 +3410,7 @@ export async function handleStandaloneApi(
       const sector = (parsed.searchParams.get('sector') || 'ALL').toUpperCase();
       const signal = (parsed.searchParams.get('signal') || 'ALL').toUpperCase();
       const openOnly = parsed.searchParams.get('openOnly') === '1';
+      const quantFilters = parseQuantFilterParam(parsed.searchParams.get('quantFilters'));
       const sortBy = (parsed.searchParams.get('sort') || 'POPULAR').toUpperCase();
       const watchlistIds = (parsed.searchParams.get('watchlist') || '').split(',').map((s) => s.trim()).filter(Boolean);
       const alertIds = (parsed.searchParams.get('alertIds') || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -3374,6 +3465,7 @@ export async function handleStandaloneApi(
         }
         if (!matchesSector(item) || !matchesTrending(item)) return false;
         if (openOnly && item.session !== 'OPEN') return false;
+        if (quantFilters.length > 0 && !matchesQuantScreenerFilters(item, quantFilters)) return false;
         if (q) {
           const qNoSlash = q.replace(/\//g, '');
           return (
@@ -3457,38 +3549,12 @@ export async function handleStandaloneApi(
       const quotes: Record<string, any> = {};
       const fxUpdates: Record<string, { priceTHB: number; changePercent: number }> = {};
 
-      // Fast 1-second feeds in parallel: Binance Crypto + Swissquote Spot Metals/FX + Yahoo Multi-Symbol Spark + TradingView
+      // Fast 1-second feeds in parallel: Cached Binance Snapshot (zero 400 batch failures) + Swissquote + Yahoo + TradingView
       const cryptoIds = rawIds.filter((id) => id.startsWith('CRYPTO:') && id.endsWith('USD'));
-      const binanceMap = new Map<string, { price: number; changePercent: number; high: number; low: number }>();
-      const binanceSyms = cryptoIds
-        .map((id) => ({ id, pair: `${id.replace('CRYPTO:', '').replace(/USD$/, '')}USDT` }))
-        .filter((x) => /^[A-Z0-9]{2,12}USDT$/.test(x.pair));
-
       const binancePromise =
-        binanceSyms.length > 0
-          ? (async () => {
-              const out: any[] = [];
-              const chunks: typeof binanceSyms[] = [];
-              for (let i = 0; i < binanceSyms.length; i += 20) {
-                chunks.push(binanceSyms.slice(i, i + 20));
-              }
-              const results = await Promise.all(
-                chunks.map((chunk) =>
-                  httpGetJson<any[]>(
-                    `https://api.binance.com/api/v3/ticker/24hr?symbols=${encodeURIComponent(
-                      JSON.stringify(chunk.map((b) => b.pair))
-                    )}`,
-                    {},
-                    1600
-                  )
-                )
-              );
-              for (const r of results) {
-                if (r.ok && Array.isArray(r.data)) out.push(...r.data);
-              }
-              return out.length > 0 ? { ok: true, status: 200, data: out } : { ok: false, status: 0, data: null };
-            })()
-          : Promise.resolve({ ok: false, status: 0, data: null });
+        cryptoIds.length > 0
+          ? fetchStandaloneBinanceSnapshot()
+          : Promise.resolve(new Map<string, BinanceTickerEntry>());
 
       const nonCryptoMap = new Map<string, string>();
       for (const id of rawIds) {
@@ -3560,7 +3626,7 @@ export async function handleStandaloneApi(
             )
           : Promise.resolve({ ok: false, status: 0, data: null });
 
-      const [tvRes, binRes, ySparkRes, sqList] = await Promise.all([
+      const [tvRes, binanceMap, ySparkRes, sqList] = await Promise.all([
         tvPromise,
         binancePromise,
         yahooSparkPromise,
@@ -3607,24 +3673,6 @@ export async function handleStandaloneApi(
         }
       }
 
-      if (binRes.ok && Array.isArray(binRes.data)) {
-        for (const row of binRes.data) {
-          const sym = String(row?.symbol || '');
-          const lp = parseFloat(row?.lastPrice);
-          const cp = parseFloat(row?.priceChangePercent);
-          const hp = parseFloat(row?.highPrice);
-          const lwp = parseFloat(row?.lowPrice);
-          if (sym && Number.isFinite(lp) && lp > 0) {
-            binanceMap.set(sym, {
-              price: lp,
-              changePercent: Number.isFinite(cp) ? cp : 0,
-              high: Number.isFinite(hp) ? hp : lp,
-              low: Number.isFinite(lwp) ? lwp : lp,
-            });
-          }
-        }
-      }
-
       if (tvRes.status === 429) {
         tvCooldownUntilMs = Date.now() + 30_000;
       }
@@ -3640,16 +3688,17 @@ export async function handleStandaloneApi(
         const item = universeById.get(id);
         if (!item) continue;
         const dec = item.priceDecimals ?? 2;
-        const bKey = id.startsWith('CRYPTO:') ? `${id.replace('CRYPTO:', '').replace(/USD$/, '')}USDT` : '';
-        const bTick = bKey ? binanceMap.get(bKey) : undefined;
+        const bTick =
+          item.category === 'CRYPTO'
+            ? resolveSafeCryptoTick(item.symbol, item.price, binanceMap)
+            : null;
         const d = tvMap.get(id);
 
         if (bTick) {
-          const bDec = bTick.price >= 100 ? 2 : bTick.price >= 1 ? 3 : bTick.price >= 0.01 ? 4 : 6;
-          item.price = Number(bTick.price.toFixed(bDec));
-          item.changePercent = Number(bTick.changePercent.toFixed(2));
-          item.dayHigh = Number(bTick.high.toFixed(bDec));
-          item.dayLow = Number(bTick.low.toFixed(bDec));
+          item.price = bTick.price;
+          item.changePercent = bTick.changePercent;
+          item.dayHigh = bTick.high;
+          item.dayLow = bTick.low;
           quotes[id] = {
             price: item.price,
             changePercent: item.changePercent,
@@ -3799,25 +3848,37 @@ export async function handleStandaloneApi(
         }
       }
 
-      // FAST-PATH 1: Crypto -> Binance 24hr direct (~80-150ms)
+      // FAST-PATH 1: Crypto -> Cached Binance snapshot + sanity guard (zero cross-exchange jumping)
       if (item.category === 'CRYPTO') {
-        const bSym = `${item.symbol.replace(/USD$/i, '')}USDT`;
-        const bRes = await httpGetJson<any>(
-          `https://api.binance.com/api/v3/ticker/24hr?symbol=${encodeURIComponent(bSym)}`,
-          {},
-          1200
-        );
-        if (bRes.ok && bRes.data?.lastPrice) {
-          const lp = parseFloat(bRes.data.lastPrice);
-          const cp = parseFloat(bRes.data.priceChangePercent);
-          const hp = parseFloat(bRes.data.highPrice);
-          const lwp = parseFloat(bRes.data.lowPrice);
-          if (Number.isFinite(lp) && lp > 0) {
-            livePrice = Number(lp.toFixed(pxDec));
-            if (Number.isFinite(cp)) liveChangePct = Number(cp.toFixed(2));
-            if (Number.isFinite(hp)) dayHigh = Number(hp.toFixed(pxDec));
-            if (Number.isFinite(lwp)) dayLow = Number(lwp.toFixed(pxDec));
-            gotFresh = true;
+        const binSnap = await fetchStandaloneBinanceSnapshot();
+        const safeTick = resolveSafeCryptoTick(item.symbol, item.price, binSnap);
+        if (safeTick) {
+          livePrice = safeTick.price;
+          liveChangePct = safeTick.changePercent;
+          dayHigh = safeTick.high;
+          dayLow = safeTick.low;
+          gotFresh = true;
+        } else {
+          const bSym = getSafeBinanceUsdtPair(item.symbol);
+          if (bSym) {
+            const bRes = await httpGetJson<any>(
+              `https://data-api.binance.vision/api/v3/ticker/24hr?symbol=${encodeURIComponent(bSym)}`,
+              {},
+              1200
+            );
+            if (bRes.ok && bRes.data?.lastPrice) {
+              const lp = parseFloat(bRes.data.lastPrice);
+              const cp = parseFloat(bRes.data.priceChangePercent);
+              const hp = parseFloat(bRes.data.highPrice);
+              const lwp = parseFloat(bRes.data.lowPrice);
+              if (isPlausibleLiveTick(lp, item.price)) {
+                livePrice = Number(lp.toFixed(pxDec));
+                if (Number.isFinite(cp)) liveChangePct = Number(cp.toFixed(2));
+                if (Number.isFinite(hp)) dayHigh = Number(hp.toFixed(pxDec));
+                if (Number.isFinite(lwp)) dayLow = Number(lwp.toFixed(pxDec));
+                gotFresh = true;
+              }
+            }
           }
         }
       }

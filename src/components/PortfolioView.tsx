@@ -189,6 +189,59 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
     [trades, liveAssetMap, usdThbRate]
   );
 
+  // Real Portfolio Exposure Radar (Asset-Class Weight + USD vs THB + Concentration Check — 100% real holdings)
+  const exposureRadar = useMemo(() => {
+    const total = summary.totalValueTHB;
+    if (total <= 0 || summary.holdings.length === 0) return null;
+    const classMap = new Map<string, number>();
+    let usdTHB = 0;
+    let maxHolding: { symbol: string; pct: number } = { symbol: '', pct: 0 };
+
+    const CLASS_LABELS: Record<string, { label: string; color: string }> = {
+      US_STOCK: { label: 'หุ้นสหรัฐฯ', color: '#2754A6' },
+      US_ETF: { label: 'ETF โลก', color: '#3B74B8' },
+      TH_STOCK: { label: 'หุ้นไทย', color: '#0F9670' },
+      TH_DR: { label: 'DR ไทย', color: '#1F96A8' },
+      GOLD: { label: 'ทอง & แร่', color: '#B47415' },
+      CRYPTO: { label: 'คริปโต', color: '#4F6699' },
+      FOREX: { label: 'ฟอเร็กซ์', color: '#2E8B78' },
+    };
+
+    for (const h of summary.holdings) {
+      const live = liveAssetMap[h.assetId] || liveAssetMap[h.symbol];
+      const cat = live?.category || h.category || (h.currency === 'THB' ? 'TH_STOCK' : 'US_STOCK');
+      classMap.set(cat, (classMap.get(cat) || 0) + h.marketValueTHB);
+      if (h.currency === 'USD') usdTHB += h.marketValueTHB;
+      if (h.weightPct > maxHolding.pct) {
+        maxHolding = { symbol: h.symbol, pct: h.weightPct };
+      }
+    }
+
+    const classes = Array.from(classMap.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([key, val]) => ({
+        key,
+        label: CLASS_LABELS[key]?.label || key,
+        color: CLASS_LABELS[key]?.color || '#64748B',
+        pct: Math.round((val / total) * 100),
+      }));
+
+    const usdPct = Math.round((usdTHB / total) * 100);
+    const thbPct = Math.max(0, 100 - usdPct);
+    const topClass = classes[0] || null;
+
+    const cautionNote =
+      maxHolding.pct > 35
+        ? `กระจุกตัวใน ${maxHolding.symbol} สูง (${maxHolding.pct.toFixed(0)}%)`
+        : topClass && topClass.pct > 65
+        ? `สัดส่วนกลุ่ม ${topClass.label} สูง (${topClass.pct}%)`
+        : usdPct > 80 || thbPct > 80
+        ? `กระจุกตัวสกุลเงิน ${usdPct > 80 ? 'USD' : 'THB'} (${Math.max(usdPct, thbPct)}%)`
+        : null;
+
+    return { classes, usdPct, thbPct, cautionNote };
+  }, [summary, liveAssetMap]);
+
   const healthSig = useMemo(
     () =>
       `${summary.holdings.map((h) => `${h.assetId}:${Math.round(h.marketValueTHB)}`).join('|')}__${watchlist.join(',')}`,
@@ -581,7 +634,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25 }}
-          className="lg:col-span-7 rounded-3xl bg-white border border-[#EAEEF4] p-5 sm:p-6 shadow-[0_2px_16px_rgba(17,17,17,0.03)] flex flex-col justify-between gap-5"
+          className="lg:col-span-6 rounded-3xl kairo-surface p-5 sm:p-6 flex flex-col justify-between gap-5"
         >
           {/* Top Header Row */}
           <div className="space-y-4">
@@ -590,7 +643,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 <Wallet className="w-3.5 h-3.5" />
                 <span>พอร์ตการลงทุนของฉัน • เรียลไทม์</span>
               </div>
-              <span className="text-[11px] font-bold text-[#64748B] bg-[#FAFBFD] border border-[#EAEEF4] px-2.5 py-1 rounded-full tabular-nums">
+              <span className="text-[11px] font-bold text-[var(--kairo-ink-muted)] bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] px-2.5 py-1 rounded-full tabular-nums">
                 เรทสด ฿{usdThbRate.toFixed(2)} / USD
               </span>
             </div>
@@ -600,7 +653,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
               <div className="flex items-baseline gap-3 flex-wrap">
                 <PriceFlashSpan
                   price={summary.totalValueTHB}
-                  className="kairo-private-amount text-3xl sm:text-4xl font-black text-[#111111] tracking-tight tabular-nums"
+                  className="kairo-private-amount text-3xl sm:text-4xl font-black text-[var(--kairo-ink)] tracking-tight tabular-nums"
                 >
                   {formatCurrency(summary.totalValueTHB, 'THB', 0, 0)}
                 </PriceFlashSpan>
@@ -625,7 +678,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                   </span>
                 )}
               </div>
-              <div className="kairo-private-amount text-xs text-[#64748B] font-semibold mt-1 tabular-nums">
+              <div className="kairo-private-amount text-xs text-[var(--kairo-ink-muted)] font-semibold mt-1 tabular-nums">
                 เทียบเท่า ≈ {formatCurrency(summary.totalValueTHB / Math.max(1, usdThbRate), 'USD')} • ถือครอง {summary.holdings.length} สินทรัพย์
               </div>
             </div>
@@ -636,28 +689,28 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
               const costW = Math.max(8, (summary.totalCostTHB / maxVal) * 100);
               const valW = Math.max(8, (summary.totalValueTHB / maxVal) * 100);
               return (
-                <div className="rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-3.5 space-y-2">
+                <div className="rounded-2xl bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] p-3.5 space-y-2">
                   <div className="flex items-center justify-between text-[11px] font-bold">
-                    <span className="text-[#64748B]">เปรียบเทียบต้นทุน vs มูลค่าปัจจุบัน</span>
+                    <span className="text-[var(--kairo-ink-muted)]">เปรียบเทียบต้นทุน vs มูลค่าปัจจุบัน</span>
                     <span className={`font-black tabular-nums ${isUnrealizedUp ? 'text-[#009939]' : 'text-[#E11D48]'}`}>
                       {isUnrealizedUp ? 'กำไรสุทธิ' : 'ขาดทุนสุทธิ'} {formatPercent(summary.totalUnrealizedPnlPct)}
                     </span>
                   </div>
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2.5">
-                      <span className="text-[10.5px] font-bold text-[#64748B] w-16 shrink-0">ต้นทุน</span>
+                      <span className="text-[10.5px] font-bold text-[var(--kairo-ink-muted)] w-16 shrink-0">ต้นทุน</span>
                       <div className="flex-1 h-2.5 rounded-full bg-[#EAEFF5] overflow-hidden">
                         <div
                           className="h-full rounded-full bg-[#94A3B8] transition-all duration-500"
                           style={{ width: `${costW}%` }}
                         />
                       </div>
-                      <span className="text-[11px] font-extrabold text-[#111111] tabular-nums w-20 text-right shrink-0">
+                      <span className="text-[11px] font-extrabold text-[var(--kairo-ink)] tabular-nums w-20 text-right shrink-0">
                         {formatCurrency(summary.totalCostTHB, 'THB', 0, 0)}
                       </span>
                     </div>
                     <div className="flex items-center gap-2.5">
-                      <span className="text-[10.5px] font-bold text-[#64748B] w-16 shrink-0">มูลค่าจริง</span>
+                      <span className="text-[10.5px] font-bold text-[var(--kairo-ink-muted)] w-16 shrink-0">มูลค่าจริง</span>
                       <div className="flex-1 h-2.5 rounded-full bg-[#EAEFF5] overflow-hidden">
                         <div
                           className={`h-full rounded-full transition-all duration-500 ${
@@ -682,10 +735,10 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             {/* Primary Quick Actions */}
             <div className="flex items-center gap-2 flex-wrap">
               <motion.button
-                whileHover={{ scale: 1.02 }}
+                whileHover={{ scale: 1.02, y: -1 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={() => openModal(true)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#5DF591] hover:bg-[#4BE880] text-[#111111] text-xs sm:text-sm font-extrabold shadow-xs transition cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full kairo-ai-gradient text-white text-xs sm:text-sm font-extrabold shadow-[0_6px_18px_-4px_rgba(37,99,235,0.45)] hover:opacity-95 transition cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 <span>อัปโหลดสลิปซื้อขาย (AI)</span>
@@ -705,18 +758,18 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
 
           {/* 4 Integrated KPI Tiles Docked at Bottom */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3 border-t border-[#F1F4F8]">
-            <div className="rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-3">
-              <div className="text-[10.5px] font-bold text-[#64748B]">เงินลงทุนสุทธิ</div>
-              <div className="text-base font-black text-[#111111] mt-0.5 tabular-nums">
+            <div className="rounded-2xl bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] p-3">
+              <div className="text-[10.5px] font-bold text-[var(--kairo-ink-muted)]">เงินลงทุนสุทธิ</div>
+              <div className="text-base font-black text-[var(--kairo-ink)] mt-0.5 tabular-nums">
                 {formatCurrency(summary.totalCostTHB, 'THB', 0, 0)}
               </div>
-              <div className="text-[10px] text-[#64748B] mt-0.5 tabular-nums truncate">
+              <div className="text-[10px] text-[var(--kairo-ink-muted)] mt-0.5 tabular-nums truncate">
                 ค่าธรรมเนียม {formatCurrency(summary.totalFeesTHB, 'THB', 0, 0)}
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-3">
-              <div className="text-[10.5px] font-bold text-[#64748B]">กำไร/ขาดทุนวันนี้</div>
+            <div className="rounded-2xl bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] p-3">
+              <div className="text-[10.5px] font-bold text-[var(--kairo-ink-muted)]">กำไร/ขาดทุนวันนี้</div>
               <div
                 className={`text-base font-black mt-0.5 tabular-nums ${
                   isTodayUp ? 'text-[#009939]' : 'text-[#E11D48]'
@@ -725,13 +778,13 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 {isTodayUp ? '+' : ''}
                 {formatCurrency(summary.totalTodayPnlTHB, 'THB', 0, 0)}
               </div>
-              <div className="text-[10px] text-[#64748B] mt-0.5 tabular-nums">
+              <div className="text-[10px] text-[var(--kairo-ink-muted)] mt-0.5 tabular-nums">
                 {formatPercent(summary.totalTodayPnlPct)} จากเมื่อวาน
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-3">
-              <div className="text-[10.5px] font-bold text-[#64748B]">กำไรขายแล้ว</div>
+            <div className="rounded-2xl bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] p-3">
+              <div className="text-[10.5px] font-bold text-[var(--kairo-ink-muted)]">กำไรขายแล้ว</div>
               <div
                 className={`text-base font-black mt-0.5 tabular-nums ${
                   summary.totalRealizedPnlTHB >= 0 ? 'text-[#009939]' : 'text-[#E11D48]'
@@ -740,17 +793,17 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 {summary.totalRealizedPnlTHB >= 0 ? '+' : ''}
                 {formatCurrency(summary.totalRealizedPnlTHB, 'THB', 0, 0)}
               </div>
-              <div className="text-[10px] text-[#64748B] mt-0.5 truncate">
+              <div className="text-[10px] text-[var(--kairo-ink-muted)] mt-0.5 truncate">
                 Weighted Avg Cost
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[#EEFCF3] border border-[#BBF7D0] p-3">
+            <div className="rounded-2xl bg-[#0F9670]/10 border border-[#0F9670]/28 p-3">
               <div className="text-[10.5px] font-bold text-[#008531] flex items-center gap-1">
                 <Coins className="w-3 h-3 shrink-0" />
                 <span className="truncate">ปันผลคาด/ปี</span>
               </div>
-              <div className="text-base font-black text-[#111111] mt-0.5 tabular-nums">
+              <div className="text-base font-black text-[var(--kairo-ink)] mt-0.5 tabular-nums">
                 {formatCurrency(summary.estAnnualDividendTHB, 'THB', 0, 0)}
               </div>
               <div className="text-[10px] text-[#008531] mt-0.5 tabular-nums truncate">
@@ -765,16 +818,16 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25, delay: 0.04 }}
-          className="lg:col-span-5 rounded-3xl bg-white border border-[#EAEEF4] p-5 sm:p-6 shadow-[0_2px_16px_rgba(17,17,17,0.03)] flex flex-col justify-between gap-4"
+          className="lg:col-span-6 rounded-3xl kairo-surface p-5 sm:p-6 flex flex-col justify-between gap-4"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <PieChart className="w-4 h-4 text-[#00B843]" />
-              <h3 className="text-xs sm:text-sm font-black text-[#111111]">
+              <h3 className="text-xs sm:text-sm font-black text-[var(--kairo-ink)]">
                 สัดส่วนพอร์ต (Allocation)
               </h3>
             </div>
-            <span className="text-[10.5px] font-bold text-[#64748B]">
+            <span className="text-[10.5px] font-bold text-[var(--kairo-ink-muted)]">
               {hoveredHolding ? `${hoveredHolding.symbol} • ${hoveredHolding.weightPct.toFixed(1)}%` : 'ชี้เพื่อดูรายละเอียด'}
             </span>
           </div>
@@ -835,13 +888,13 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                           transition={{ duration: 0.14 }}
                           className="flex flex-col items-center"
                         >
-                          <span className="text-xs font-black text-[#111111] truncate max-w-[90px]">
+                          <span className="text-xs font-black text-[var(--kairo-ink)] truncate max-w-[90px]">
                             {hoveredHolding.symbol}
                           </span>
                           <span className="text-base font-black text-[#009939] tabular-nums leading-tight">
                             {hoveredHolding.weightPct.toFixed(1)}%
                           </span>
-                          <span className="text-[10px] font-bold text-[#64748B] tabular-nums">
+                          <span className="text-[10px] font-bold text-[var(--kairo-ink-muted)] tabular-nums">
                             {formatCurrency(hoveredHolding.marketValueTHB, 'THB', 0, 0)}
                           </span>
                         </motion.div>
@@ -854,10 +907,10 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                           transition={{ duration: 0.14 }}
                           className="flex flex-col items-center"
                         >
-                          <span className="text-xl font-black text-[#111111] tabular-nums leading-none">
+                          <span className="text-xl font-black text-[var(--kairo-ink)] tabular-nums leading-none">
                             {summary.holdings.length}
                           </span>
-                          <span className="text-[10.5px] font-bold text-[#64748B] mt-1">สินทรัพย์</span>
+                          <span className="text-[10.5px] font-bold text-[var(--kairo-ink-muted)] mt-1">สินทรัพย์</span>
                         </motion.div>
                       )}
                     </AnimatePresence>
@@ -876,18 +929,18 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                         onMouseLeave={() => setHoveredHoldingId(null)}
                         onClick={() => h.liveAsset && onSelectAsset(h.liveAsset)}
                         className={`rounded-xl px-2 py-1 transition cursor-pointer ${
-                          isActive ? 'bg-[#FAFBFD]' : 'hover:bg-[#FAFBFD]'
+                          isActive ? 'bg-[var(--kairo-surface-recessed)]' : 'hover:bg-[var(--kairo-surface-recessed)]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="inline-flex items-center gap-1.5 font-black text-[#111111] truncate">
+                          <span className="inline-flex items-center gap-1.5 font-black text-[var(--kairo-ink)] truncate">
                             <span
                               className="w-2.5 h-2.5 rounded-full shrink-0"
                               style={{ backgroundColor: color }}
                             />
                             {h.symbol}
                           </span>
-                          <span className="font-black text-[#111111] tabular-nums shrink-0">
+                          <span className="font-black text-[var(--kairo-ink)] tabular-nums shrink-0">
                             {h.weightPct.toFixed(1)}%
                           </span>
                         </div>
@@ -901,7 +954,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     );
                   })}
                   {summary.holdings.length > 5 && (
-                    <div className="text-[10.5px] font-bold text-[#64748B] px-2">
+                    <div className="text-[10.5px] font-bold text-[var(--kairo-ink-muted)] px-2">
                       +{summary.holdings.length - 5} รายการอื่น
                     </div>
                   )}
@@ -921,7 +974,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                   strokeDasharray="6 6"
                 />
               </svg>
-              <div className="text-xs font-bold text-[#64748B]">
+              <div className="text-xs font-bold text-[var(--kairo-ink-muted)]">
                 เพิ่มสินทรัพย์เพื่อแสดงกราฟสัดส่วนพอร์ต
               </div>
             </div>
@@ -930,8 +983,8 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           {/* Docked Currency Exposure Meter */}
           <div className="pt-3 border-t border-[#F1F4F8] space-y-2">
             <div className="flex items-center justify-between text-[11px]">
-              <span className="font-extrabold text-[#111111]">สัดส่วนสกุลเงิน (Currency)</span>
-              <span className="font-black text-[#64748B] tabular-nums">
+              <span className="font-extrabold text-[var(--kairo-ink)]">สัดส่วนสกุลเงิน (Currency)</span>
+              <span className="font-black text-[var(--kairo-ink-muted)] tabular-nums">
                 🇺🇸 {summary.usdExposurePct.toFixed(0)}% / 🇹🇭 {summary.thbExposurePct.toFixed(0)}%
               </span>
             </div>
@@ -945,7 +998,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 style={{ width: `${summary.thbExposurePct}%` }}
               />
             </div>
-            <div className="flex items-center justify-between text-[10px] font-bold text-[#64748B]">
+            <div className="flex items-center justify-between text-[10px] font-bold text-[var(--kairo-ink-muted)]">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-[#0EA5E9]" />
                 USD (หุ้นสหรัฐฯ / ทอง / คริปโต)
@@ -967,16 +1020,16 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25, delay: 0.05 }}
-          className="rounded-3xl bg-white border border-[#EAEEF4] p-5 shadow-[0_2px_16px_rgba(17,17,17,0.03)] space-y-3"
+          className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] p-5 shadow-[0_2px_16px_rgba(17,17,17,0.03)] space-y-3"
         >
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-[#00B843]" />
-              <h3 className="text-xs sm:text-sm font-black text-[#111111]">
+              <h3 className="text-xs sm:text-sm font-black text-[var(--kairo-ink)]">
                 กราฟเส้นการเติบโตของพอร์ต (Portfolio Equity Curve)
               </h3>
             </div>
-            <div className="flex items-center gap-3 text-[11px] font-bold text-[#64748B]">
+            <div className="flex items-center gap-3 text-[11px] font-bold text-[var(--kairo-ink-muted)]">
               <span className="inline-flex items-center gap-1.5">
                 <span
                   className={`w-2.5 h-2.5 rounded-full ${
@@ -992,7 +1045,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-3 overflow-hidden">
+          <div className="rounded-2xl bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] p-3 overflow-hidden">
             <svg
               viewBox={`0 0 ${equityCurve.W} ${equityCurve.H}`}
               className="w-full h-[132px] block overflow-visible"
@@ -1040,7 +1093,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 strokeWidth="2"
               />
             </svg>
-            <div className="flex items-center justify-between text-[10.5px] font-bold text-[#64748B] px-1 pt-1 tabular-nums">
+            <div className="flex items-center justify-between text-[10.5px] font-bold text-[var(--kairo-ink-muted)] px-1 pt-1 tabular-nums">
               <span>เริ่มต้น {equityCurve.startDate}</span>
               <span className={isUnrealizedUp ? 'text-[#009939] font-black' : 'text-[#E11D48] font-black'}>
                 วันนี้ {formatCurrency(summary.totalValueTHB, 'THB', 0, 0)} ({formatPercent(summary.totalUnrealizedPnlPct)})
@@ -1056,24 +1109,24 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
       {summary.holdings.length > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           {/* LEFT (7 cols): Diverging P&L / Weight Visual Bar Chart */}
-          <div className="lg:col-span-7 rounded-3xl bg-white border border-[#EAEEF4] p-5 shadow-[0_2px_14px_rgba(17,17,17,0.025)] flex flex-col gap-3.5">
+          <div className="lg:col-span-6 rounded-3xl kairo-surface p-5 flex flex-col gap-3.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-[#00B843]" />
-                <h3 className="text-xs sm:text-sm font-black text-[#111111]">
+                <h3 className="text-xs sm:text-sm font-black text-[var(--kairo-ink)]">
                   {rankSort === 'PNL'
                     ? 'กราฟผลตอบแทนรายสินทรัพย์ (P&L %)'
                     : 'กราฟน้ำหนักเงินลงทุนรายตัว (% พอร์ต)'}
                 </h3>
               </div>
-              <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-[#FAFBFD] border border-[#EAEEF4]">
+              <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)]">
                 <button
                   type="button"
                   onClick={() => setRankSort('PNL')}
                   className={`px-2.5 py-1 rounded-full text-[10.5px] font-extrabold transition cursor-pointer ${
                     rankSort === 'PNL'
                       ? 'bg-[#111111] text-white'
-                      : 'text-[#64748B] hover:text-[#111111]'
+                      : 'text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)]'
                   }`}
                 >
                   กำไร %
@@ -1084,7 +1137,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                   className={`px-2.5 py-1 rounded-full text-[10.5px] font-extrabold transition cursor-pointer ${
                     rankSort === 'WEIGHT'
                       ? 'bg-[#111111] text-white'
-                      : 'text-[#64748B] hover:text-[#111111]'
+                      : 'text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)]'
                   }`}
                 >
                   สัดส่วนพอร์ต
@@ -1109,7 +1162,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                       <div
                         key={h.assetId}
                         onClick={() => h.liveAsset && onSelectAsset(h.liveAsset)}
-                        className={`rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] px-3 py-2.5 space-y-1.5 transition ${
+                        className={`rounded-2xl bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] px-3 py-2.5 space-y-1.5 transition ${
                           h.liveAsset ? 'cursor-pointer hover:border-[#00C853]/40' : ''
                         }`}
                       >
@@ -1119,8 +1172,8 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                               className="w-2.5 h-2.5 rounded-full shrink-0"
                               style={{ backgroundColor: color }}
                             />
-                            <span className="font-black text-[#111111]">{h.symbol}</span>
-                            <span className="text-[10.5px] font-bold text-[#64748B] truncate">
+                            <span className="font-black text-[var(--kairo-ink)]">{h.symbol}</span>
+                            <span className="text-[10.5px] font-bold text-[var(--kairo-ink-muted)] truncate">
                               {formatCurrency(h.marketValueTHB, 'THB', 0, 0)} ({h.weightPct.toFixed(1)}%)
                             </span>
                           </div>
@@ -1190,9 +1243,9 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     </span>
                   </div>
                   {best && (
-                    <span className="text-[#64748B] tabular-nums">
+                    <span className="text-[var(--kairo-ink-muted)] tabular-nums">
                       เด่นสุด:{' '}
-                      <strong className="text-[#111111]">{best.symbol}</strong>{' '}
+                      <strong className="text-[var(--kairo-ink)]">{best.symbol}</strong>{' '}
                       <span className={best.unrealizedPnlPct >= 0 ? 'text-[#009939]' : 'text-[#E11D48]'}>
                         ({formatPercent(best.unrealizedPnlPct)})
                       </span>
@@ -1204,11 +1257,11 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           </div>
 
           {/* RIGHT (5 cols): AI Portfolio Health Gauge + 12M Dividend Spark-Bar Preview */}
-          <div className="lg:col-span-5 rounded-3xl bg-white border border-[#EAEEF4] p-5 shadow-[0_2px_14px_rgba(17,17,17,0.025)] flex flex-col justify-between gap-4">
+          <div className="lg:col-span-6 rounded-3xl kairo-surface p-5 flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-[#00B843]" />
-                <h3 className="text-xs sm:text-sm font-black text-[#111111]">
+                <h3 className="text-xs sm:text-sm font-black text-[var(--kairo-ink)]">
                   AI สุขภาพพอร์ต & กระแสปันผล
                 </h3>
               </div>
@@ -1227,29 +1280,29 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 {/* AI Score Ring + Concentration Meter */}
                 <div
                   onClick={() => setActiveSubTab('HEALTH')}
-                  className="rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-4 space-y-3 cursor-pointer hover:border-[#00C853]/50 transition"
+                  className="rounded-2xl bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] p-4 space-y-3 cursor-pointer hover:border-[#00C853]/50 transition"
                 >
                   <div className="flex items-center gap-3.5">
                     <MiniScoreRing score={healthReport.healthScore} size={58} strokeWidth={5} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-sm font-black text-[#111111] truncate">
+                        <span className="text-sm font-black text-[var(--kairo-ink)] truncate">
                           {healthReport.gradeBadge}
                         </span>
-                        <span className="text-[9.5px] font-black px-2 py-0.5 rounded-full bg-[#5DF591] text-[#111111]">
+                        <span className="text-[9.5px] font-black px-2 py-0.5 rounded-full bg-[var(--kairo-accent)] text-white">
                           ✦ AI
                         </span>
                       </div>
-                      <div className="text-[11px] font-medium text-[#64748B] line-clamp-2 mt-0.5 leading-snug">
+                      <div className="text-[11px] font-medium text-[var(--kairo-ink-muted)] line-clamp-2 mt-0.5 leading-snug">
                         {healthReport.summaryThai}
                       </div>
                     </div>
                   </div>
 
                   {/* Concentration Risk Visual Bar */}
-                  <div className="space-y-1 pt-2 border-t border-[#EAEEF4]">
+                  <div className="space-y-1 pt-2 border-t border-[var(--kairo-border)]">
                     <div className="flex items-center justify-between text-[10.5px] font-bold">
-                      <span className="text-[#64748B]">
+                      <span className="text-[var(--kairo-ink-muted)]">
                         การกระจุกตัวสูงสุด ({healthReport.metrics.maxPositionSymbol || '-'})
                       </span>
                       <span
@@ -1280,9 +1333,9 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 </div>
 
                 {/* Mini 12-Month Dividend Spark-Bar Preview */}
-                <div className="rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-3.5 space-y-2">
+                <div className="rounded-2xl bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] p-3.5 space-y-2">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-extrabold text-[#111111] flex items-center gap-1.5">
+                    <span className="font-extrabold text-[var(--kairo-ink)] flex items-center gap-1.5">
                       <Coins className="w-3.5 h-3.5 text-[#00B843]" />
                       คาดการณ์ปันผล 12 เดือน
                     </span>
@@ -1311,7 +1364,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                                 }`}
                                 style={{ height: `${hPct}%` }}
                               />
-                              <span className="text-[8.5px] font-bold text-[#64748B] leading-none">
+                              <span className="text-[8.5px] font-bold text-[var(--kairo-ink-muted)] leading-none">
                                 {m.month.slice(0, 2)}
                               </span>
                             </div>
@@ -1323,7 +1376,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 </div>
               </>
             ) : (
-              <div className="flex-1 flex items-center justify-center py-8 text-xs text-[#64748B] gap-2">
+              <div className="flex-1 flex items-center justify-center py-8 text-xs text-[var(--kairo-ink-muted)] gap-2">
                 <Loader2 className="w-4 h-4 animate-spin text-[#00B843]" />
                 <span>กำลังคำนวณสุขภาพพอร์ต...</span>
               </div>
@@ -1332,9 +1385,75 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         </div>
       )}
 
+      {/* Real Portfolio Exposure Radar (Open Hairline Strip — Zero Paper Trading) */}
+      {exposureRadar && (
+        <section className="rounded-2xl border border-[var(--kairo-border)] bg-[var(--kairo-surface)] p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+          <div className="lg:col-span-7 space-y-2 min-w-0">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-black text-[var(--kairo-ink)] inline-flex items-center gap-1.5">
+                <PieChart className="w-3.5 h-3.5 text-[var(--kairo-accent)]" />
+                <span>เรดาร์สัดส่วนความเสี่ยงพอร์ตจริง (Exposure Radar)</span>
+              </span>
+              {exposureRadar.cautionNote && (
+                <span className="text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-[#B47415]/12 text-[#965F0E] dark:text-[#E5AF52] border border-[#B47415]/28">
+                  {exposureRadar.cautionNote}
+                </span>
+              )}
+            </div>
+            <div className="h-2 w-full rounded-full overflow-hidden flex gap-0.5 bg-[var(--kairo-svg-track)]">
+              {exposureRadar.classes.map((c) => (
+                <div
+                  key={c.key}
+                  style={{ width: `${Math.max(3, c.pct)}%`, backgroundColor: c.color }}
+                  title={`${c.label}: ${c.pct}%`}
+                  className="h-full first:rounded-l-full last:rounded-r-full"
+                />
+              ))}
+            </div>
+            <div className="flex items-center gap-3 flex-wrap text-[10.5px] font-bold text-[var(--kairo-ink-secondary)] tabular-nums">
+              {exposureRadar.classes.map((c) => (
+                <span key={c.key} className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
+                  <span>{c.label}</span>
+                  <span className="font-black text-[var(--kairo-ink)]">{c.pct}%</span>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 lg:border-l lg:border-[var(--kairo-border)] lg:pl-4 space-y-2 min-w-0">
+            <div className="flex items-center justify-between text-[11px] font-extrabold tabular-nums">
+              <span className="text-[var(--kairo-ink-muted)]">สัดส่วนสกุลเงิน (FX Exposure)</span>
+              <span className="text-[var(--kairo-ink)]">
+                USD {exposureRadar.usdPct}% · THB {exposureRadar.thbPct}%
+              </span>
+            </div>
+            <div className="h-2 w-full rounded-full overflow-hidden flex bg-[var(--kairo-svg-track)]">
+              {exposureRadar.usdPct > 0 && (
+                <div
+                  style={{ width: `${exposureRadar.usdPct}%` }}
+                  className="h-full bg-[var(--kairo-accent)]"
+                  title={`USD ${exposureRadar.usdPct}%`}
+                />
+              )}
+              {exposureRadar.thbPct > 0 && (
+                <div
+                  style={{ width: `${exposureRadar.thbPct}%` }}
+                  className="h-full bg-[#0F9670] dark:bg-[#30C596]"
+                  title={`THB ${exposureRadar.thbPct}%`}
+                />
+              )}
+            </div>
+            <div className="text-[10px] font-medium text-[var(--kairo-ink-muted)]">
+              คำนวณสดจากราคาตลาดจริงและอัตราแลกเปลี่ยน ฿{usdThbRate.toFixed(2)}/USD
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Sub-tabs: Holdings | AI Health & Dividend | Earnings/XD Calendar | Slip Ledger */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="inline-flex gap-1 bg-white p-1 rounded-full border border-[#EAEEF4] shadow-2xs overflow-x-auto no-scrollbar max-w-full">
+        <div className="inline-flex gap-1 bg-[var(--kairo-surface)] p-1 rounded-full border border-[var(--kairo-border)] shadow-2xs overflow-x-auto no-scrollbar max-w-full">
           {(
             [
               { id: 'HOLDINGS' as const, label: `หุ้นที่ถือ (${summary.holdings.length})`, icon: null, badge: null },
@@ -1356,7 +1475,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 whileTap={{ scale: 0.96 }}
                 onClick={() => setActiveSubTab(t.id)}
                 className={`relative px-3.5 py-2 rounded-full text-xs font-extrabold transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                  active ? 'text-white' : 'text-[#6B7280] hover:text-[#111111]'
+                  active ? 'text-white' : 'text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)]'
                 }`}
               >
                 {active && (
@@ -1370,7 +1489,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                   {t.icon}
                   <span>{t.label}</span>
                   {t.badge !== null && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-[#5DF591] text-[#111111] text-[10px] font-black">
+                    <span className="px-1.5 py-0.2 rounded-full bg-[var(--kairo-accent)] text-white text-[10px] font-black">
                       {t.badge}
                     </span>
                   )}
@@ -1399,7 +1518,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 type="button"
                 onClick={handleExportCsv}
                 title="ส่งออกรายการซื้อขายเป็นไฟล์ CSV เปิดใน Excel ได้"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-[#FAFBFD] border border-[#EAEEF4] text-[11px] font-extrabold text-[#111111] transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--kairo-surface)] hover:bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] text-[11px] font-extrabold text-[var(--kairo-ink)] transition cursor-pointer"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5 text-[#00B843]" />
                 <span>CSV</span>
@@ -1408,7 +1527,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 type="button"
                 onClick={handleBackupJson}
                 title="สำรองข้อมูลพอร์ตเป็นไฟล์ JSON"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-[#FAFBFD] border border-[#EAEEF4] text-[11px] font-extrabold text-[#111111] transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--kairo-surface)] hover:bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] text-[11px] font-extrabold text-[var(--kairo-ink)] transition cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5 text-[#0EA5E9]" />
                 <span>สำรอง</span>
@@ -1419,7 +1538,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
             type="button"
             onClick={() => importInputRef.current?.click()}
             title="นำเข้าข้อมูลพอร์ตจากไฟล์สำรอง JSON"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-[#FAFBFD] border border-[#EAEEF4] text-[11px] font-extrabold text-[#64748B] hover:text-[#111111] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--kairo-surface)] hover:bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] text-[11px] font-extrabold text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)] transition cursor-pointer"
           >
             <FolderUp className="w-3.5 h-3.5" />
             <span>นำเข้า</span>
@@ -1428,7 +1547,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
       </div>
 
       {backupNotice && (
-        <div className="rounded-2xl bg-[#EEFCF3] border border-[#BBF7D0] px-4 py-2.5 text-xs font-extrabold text-[#008531] flex items-center gap-2">
+        <div className="rounded-2xl bg-[#0F9670]/10 border border-[#0F9670]/28 px-4 py-2.5 text-xs font-extrabold text-[#008531] flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{backupNotice}</span>
         </div>
@@ -1438,14 +1557,14 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
       {activeSubTab === 'HEALTH' ? (
         <div className="space-y-4">
           {loadingHealth && !healthReport ? (
-            <div className="rounded-3xl bg-white border border-[#EAEEF4] py-14 flex items-center justify-center gap-2 text-xs text-[#6B7280]">
+            <div className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] py-14 flex items-center justify-center gap-2 text-xs text-[var(--kairo-ink-muted)]">
               <Loader2 className="w-4 h-4 animate-spin text-[#00B843]" />
               <span>AI กำลังตรวจสุขภาพพอร์ตและความเสี่ยง...</span>
             </div>
           ) : healthReport ? (
             <>
               {/* AI Health Score & Summary */}
-              <div className="rounded-3xl bg-white border border-[#EAEEF4] p-5 sm:p-6 shadow-[0_2px_14px_rgba(17,17,17,0.03)] space-y-4">
+              <div className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] p-5 sm:p-6  space-y-4">
                 <div className="flex items-center justify-between flex-wrap gap-3">
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-2xl bg-[#111111] text-[#5DF591] flex flex-col items-center justify-center shrink-0">
@@ -1456,10 +1575,10 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     </div>
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-base font-black text-[#111111]">
+                        <h3 className="text-base font-black text-[var(--kairo-ink)]">
                           {healthReport.gradeBadge}
                         </h3>
-                        <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#5DF591] text-[#111111]">
+                        <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[var(--kairo-accent)] text-white">
                           ✦ AI
                         </span>
                       </div>
@@ -1473,24 +1592,24 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 {/* 4 Clean Risk Metrics */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                   <div className="rounded-2xl bg-[#F6F8FB] p-3">
-                    <div className="text-[10px] font-bold text-[#6B7280]">สัดส่วนสกุลเงิน</div>
-                    <div className="font-black text-[#111111] mt-0.5 tabular-nums">
+                    <div className="text-[10px] font-bold text-[var(--kairo-ink-muted)]">สัดส่วนสกุลเงิน</div>
+                    <div className="font-black text-[var(--kairo-ink)] mt-0.5 tabular-nums">
                       USD {healthReport.metrics.usdPct}% / THB {healthReport.metrics.thbPct}%
                     </div>
                   </div>
                   <div className="rounded-2xl bg-[#F6F8FB] p-3">
-                    <div className="text-[10px] font-bold text-[#6B7280]">หุ้นน้ำหนักสูงสุด</div>
-                    <div className="font-black text-[#111111] mt-0.5 tabular-nums">
+                    <div className="text-[10px] font-bold text-[var(--kairo-ink-muted)]">หุ้นน้ำหนักสูงสุด</div>
+                    <div className="font-black text-[var(--kairo-ink)] mt-0.5 tabular-nums">
                       {healthReport.metrics.maxPositionSymbol || '-'} ({healthReport.metrics.maxPositionPct}%)
                     </div>
                   </div>
                   <div className="rounded-2xl bg-[#F6F8FB] p-3">
-                    <div className="text-[10px] font-bold text-[#6B7280]">กลุ่มอุตสาหกรรมหลัก</div>
-                    <div className="font-black text-[#111111] mt-0.5 truncate">
+                    <div className="text-[10px] font-bold text-[var(--kairo-ink-muted)]">กลุ่มอุตสาหกรรมหลัก</div>
+                    <div className="font-black text-[var(--kairo-ink)] mt-0.5 truncate">
                       {healthReport.metrics.topSector} ({healthReport.metrics.topSectorPct}%)
                     </div>
                   </div>
-                  <div className="rounded-2xl bg-[#EEFCF3] border border-[#BBF7D0] p-3">
+                  <div className="rounded-2xl bg-[#0F9670]/10 border border-[#0F9670]/28 p-3">
                     <div className="text-[10px] font-bold text-[#008531]">คาดการณ์ปันผลสุทธิ/ปี</div>
                     <div className="font-black text-[#008531] mt-0.5 tabular-nums">
                       ฿{healthReport.metrics.annualNetDividendTHB.toLocaleString()}
@@ -1501,7 +1620,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 {/* AI Recommendations */}
                 {healthReport.recommendations.length > 0 && (
                   <div className="rounded-2xl bg-[#F6F8FB] p-3.5 space-y-1.5 text-xs">
-                    <div className="font-extrabold text-[#111111]">💡 คำแนะนำจาก AI</div>
+                    <div className="font-extrabold text-[var(--kairo-ink)]">💡 คำแนะนำจาก AI</div>
                     {healthReport.recommendations.map((rec, i) => (
                       <div key={i} className="text-[#4D5053] leading-relaxed">
                         • {rec}
@@ -1513,7 +1632,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 {/* Position Signals */}
                 {healthReport.positionAlerts.length > 0 && (
                   <div className="space-y-2">
-                    <div className="text-xs font-extrabold text-[#111111]">
+                    <div className="text-xs font-extrabold text-[var(--kairo-ink)]">
                       สัญญาณเทคนิคของหุ้นในพอร์ตตอนนี้
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1522,13 +1641,13 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                           key={i}
                           className={`rounded-2xl border p-3 text-xs flex items-start gap-2 ${
                             al.level === 'GOOD'
-                              ? 'bg-[#EEFCF3] border-[#BBF7D0]'
+                              ? 'bg-[#0F9670]/10 border-[#0F9670]/28'
                               : al.level === 'WARN'
                               ? 'bg-[#FFF9EB] border-[#FDE68A]'
                               : 'bg-[#FFF0F2] border-[#FECDD3]'
                           }`}
                         >
-                          <span className="font-black text-[10px] px-2 py-0.5 rounded-full bg-white text-[#111111] shrink-0">
+                          <span className="font-black text-[10px] px-2 py-0.5 rounded-full bg-[var(--kairo-surface)] text-[var(--kairo-ink)] shrink-0">
                             {al.tag}
                           </span>
                           <span className="text-[#4D5053] leading-relaxed">{al.message}</span>
@@ -1540,13 +1659,13 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
               </div>
 
               {/* 12-Month Expected Dividend Calendar */}
-              <div className="rounded-3xl bg-white border border-[#EAEEF4] p-5 sm:p-6 shadow-[0_2px_14px_rgba(17,17,17,0.03)] space-y-4">
+              <div className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] p-5 sm:p-6  space-y-4">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div>
-                    <h3 className="text-sm font-black text-[#111111]">
+                    <h3 className="text-sm font-black text-[var(--kairo-ink)]">
                       💰 ปฏิทินคาดการณ์เงินปันผลรายเดือน (หลังหักภาษี ณ ที่จ่าย)
                     </h3>
-                    <p className="text-[11px] text-[#6B7280]">
+                    <p className="text-[11px] text-[var(--kairo-ink-muted)]">
                       เฉลี่ยเดือนละ ฿{healthReport.metrics.monthlyAvgDividendTHB.toLocaleString()} • รวมทั้งปี ฿
                       {healthReport.metrics.annualNetDividendTHB.toLocaleString()}
                     </p>
@@ -1575,7 +1694,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                               }`}
                               style={{ height: `${m.amountTHB > 0 ? pctH : 8}%` }}
                             />
-                            <span className="text-[10px] font-bold text-[#6B7280]">{m.month}</span>
+                            <span className="text-[10px] font-bold text-[var(--kairo-ink-muted)]">{m.month}</span>
                           </div>
                         );
                       })}
@@ -1585,11 +1704,11 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
 
                 {healthReport.dividendContributors.length > 0 && (
                   <div className="flex items-center flex-wrap gap-1.5 pt-2 border-t border-[#F1F4F8]">
-                    <span className="text-[11px] font-bold text-[#6B7280]">หุ้นที่จ่ายปันผล:</span>
+                    <span className="text-[11px] font-bold text-[var(--kairo-ink-muted)]">หุ้นที่จ่ายปันผล:</span>
                     {healthReport.dividendContributors.map((dc) => (
                       <span
                         key={dc.symbol}
-                        className="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-[#F6F8FB] border border-[#E5EAF0] text-[#111111] tabular-nums"
+                        className="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-[#F6F8FB] border border-[var(--kairo-border)] text-[var(--kairo-ink)] tabular-nums"
                       >
                         {dc.symbol} ({dc.divYield}%) ≈ ฿{dc.annualNetTHB.toLocaleString()}/ปี
                       </span>
@@ -1605,7 +1724,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}
-          className="rounded-3xl bg-white border border-[#EAEEF4] p-5 sm:p-6 shadow-[0_2px_16px_rgba(17,17,17,0.03)] space-y-5"
+          className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] p-5 sm:p-6 shadow-[0_2px_16px_rgba(17,17,17,0.03)] space-y-5"
         >
           {/* Header + Filter Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1614,10 +1733,10 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 <Calendar className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-black text-[#111111]">
+                <h3 className="text-base font-black text-[var(--kairo-ink)]">
                   ปฏิทินงบออก (Earnings) & วันขึ้น XD
                 </h3>
-                <p className="text-xs text-[#64748B] mt-0.5">
+                <p className="text-xs text-[var(--kairo-ink-muted)] mt-0.5">
                   ติดตามกำหนดการสำคัญของหุ้นในพอร์ตและรายการโปรดแบบเรียงเวลาจริง
                 </p>
               </div>
@@ -1625,7 +1744,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
 
             {/* Interactive Type & Source Filters */}
             <div className="flex items-center gap-2 flex-wrap">
-              <div className="inline-flex bg-[#FAFBFD] border border-[#EAEEF4] p-0.5 rounded-full">
+              <div className="inline-flex bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] p-0.5 rounded-full">
                 {(
                   [
                     { id: 'ALL' as const, label: 'ทั้งหมด' },
@@ -1640,7 +1759,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     className={`px-3 py-1 rounded-full text-[11px] font-extrabold transition cursor-pointer ${
                       calTypeFilter === f.id
                         ? 'bg-[#111111] text-white'
-                        : 'text-[#64748B] hover:text-[#111111]'
+                        : 'text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)]'
                     }`}
                   >
                     {f.label}
@@ -1655,8 +1774,8 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 }
                 className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold border transition cursor-pointer ${
                   calSourceFilter === 'PORTFOLIO'
-                    ? 'bg-[#5DF591] border-[#5DF591] text-[#111111]'
-                    : 'bg-[#FAFBFD] border-[#EAEEF4] text-[#64748B] hover:text-[#111111]'
+                    ? 'bg-[#5DF591] border-[#5DF591] text-[var(--kairo-ink)]'
+                    : 'bg-[var(--kairo-surface-recessed)] border-[var(--kairo-border)] text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)]'
                 }`}
               >
                 {calSourceFilter === 'PORTFOLIO' ? '✓ เฉพาะในพอร์ต' : 'เฉพาะในพอร์ต'}
@@ -1674,14 +1793,14 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
 
             if (filtered.length === 0) {
               return (
-                <div className="rounded-2xl bg-[#FAFBFD] border border-dashed border-[#CFD8E3] p-8 text-center space-y-2">
+                <div className="rounded-2xl bg-[var(--kairo-surface-recessed)] border border-dashed border-[#CFD8E3] p-8 text-center space-y-2">
                   <div className="w-11 h-11 rounded-2xl bg-[#E8FBF0] text-[#009939] flex items-center justify-center mx-auto">
                     <Calendar className="w-5 h-5" />
                   </div>
-                  <div className="text-sm font-black text-[#111111]">
+                  <div className="text-sm font-black text-[var(--kairo-ink)]">
                     ยังไม่พบกำหนดการในช่วงเวลานี้
                   </div>
-                  <p className="text-xs text-[#64748B] max-w-md mx-auto">
+                  <p className="text-xs text-[var(--kairo-ink-muted)] max-w-md mx-auto">
                     {allEvents.length > 0
                       ? 'ลองเปลี่ยนตัวกรองด้านบนเป็น "ทั้งหมด" เพื่อดูกำหนดการจากรายการโปรดเพิ่มเติม'
                       : 'ลองกดดาว ⭐ หุ้นที่สนใจในหน้าตลาด หรือเพิ่มหุ้นเข้าพอร์ตเพื่อให้ปฏิทินติดตามวันงบออก & XD อัตโนมัติ'}
@@ -1699,7 +1818,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                 {/* Nearest Event Graphic Spotlight Banner */}
                 <div
                   onClick={() => nextLiveObj && onSelectAsset(nextLiveObj)}
-                  className={`rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                  className={`rounded-2xl bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                     nextLiveObj ? 'cursor-pointer hover:border-[#00C853]/50 transition' : ''
                   }`}
                 >
@@ -1724,14 +1843,14 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                           <Clock className="w-3 h-3" />
                           ใกล้ถึงที่สุด
                         </span>
-                        <span className="text-sm font-black text-[#111111]">
+                        <span className="text-sm font-black text-[var(--kairo-ink)]">
                           {nextEv.symbol}
                         </span>
-                        <span className="text-[10.5px] font-bold text-[#64748B]">
+                        <span className="text-[10.5px] font-bold text-[var(--kairo-ink-muted)]">
                           • {nextEv.dateThai}
                         </span>
                       </div>
-                      <div className="text-xs text-[#64748B] truncate mt-0.5">
+                      <div className="text-xs text-[var(--kairo-ink-muted)] truncate mt-0.5">
                         {nextEv.detail}
                       </div>
                     </div>
@@ -1739,7 +1858,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
 
                   <div className="sm:w-44 space-y-1.5 shrink-0">
                     <div className="flex items-center justify-between text-[11px] font-black tabular-nums">
-                      <span className="text-[#64748B]">นับถอยหลัง</span>
+                      <span className="text-[var(--kairo-ink-muted)]">นับถอยหลัง</span>
                       <span className={nextEv.daysUntil <= 7 ? 'text-[#E11D48]' : 'text-[#009939]'}>
                         {nextEv.daysUntil === 0
                           ? 'วันนี้!'
@@ -1780,13 +1899,13 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                         transition={{ duration: 0.2, delay: Math.min(idx * 0.03, 0.2) }}
                         whileHover={{ y: -2 }}
                         onClick={() => liveObj && onSelectAsset(liveObj)}
-                        className={`rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-3.5 flex items-center justify-between gap-3 ${
+                        className={`rounded-2xl bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] p-3.5 flex items-center justify-between gap-3 ${
                           liveObj ? 'cursor-pointer hover:border-[#00C853]/50 transition' : ''
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           {/* Tear-Off Calendar Page Tile */}
-                          <div className="w-14 rounded-2xl overflow-hidden border border-[#EAEEF4] bg-white text-center shrink-0 shadow-2xs">
+                          <div className="w-14 rounded-2xl overflow-hidden border border-[var(--kairo-border)] bg-[var(--kairo-surface)] text-center shrink-0 shadow-2xs">
                             <div
                               className={`py-0.5 text-[9px] font-black text-white ${
                                 isXD ? 'bg-[#0EA5E9]' : 'bg-[#F59E0B]'
@@ -1795,11 +1914,11 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                               {isXD ? 'XD ปันผล' : 'งบออก'}
                             </div>
                             <div className="py-1.5 px-1">
-                              <div className="text-base font-black text-[#111111] leading-none tabular-nums">
+                              <div className="text-base font-black text-[var(--kairo-ink)] leading-none tabular-nums">
                                 {dayText}
                               </div>
                               {monthText && (
-                                <div className="text-[9.5px] font-bold text-[#64748B] mt-0.5 truncate">
+                                <div className="text-[9.5px] font-bold text-[var(--kairo-ink-muted)] mt-0.5 truncate">
                                   {monthText}
                                 </div>
                               )}
@@ -1808,20 +1927,20 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
 
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-black text-sm text-[#111111]">
+                              <span className="font-black text-sm text-[var(--kairo-ink)]">
                                 {ev.symbol}
                               </span>
                               <span
                                 className={`text-[9.5px] font-extrabold px-2 py-0.5 rounded-full ${
                                   ev.source === 'PORTFOLIO'
                                     ? 'bg-[#E8FBF0] text-[#009939]'
-                                    : 'bg-white border border-[#EAEEF4] text-[#64748B]'
+                                    : 'bg-[var(--kairo-surface)] border border-[var(--kairo-border)] text-[var(--kairo-ink-muted)]'
                                 }`}
                               >
                                 {ev.source === 'PORTFOLIO' ? 'ในพอร์ต' : 'รายการโปรด'}
                               </span>
                             </div>
-                            <div className="text-xs text-[#64748B] line-clamp-1 mt-0.5">
+                            <div className="text-xs text-[var(--kairo-ink-muted)] line-clamp-1 mt-0.5">
                               {ev.detail}
                             </div>
                           </div>
@@ -1834,7 +1953,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                                 ? 'bg-[#FFE4E8] text-[#BE123C]'
                                 : ev.daysUntil <= 21
                                 ? 'bg-[#FEF3C7] text-[#92400E]'
-                                : 'bg-white border border-[#EAEEF4] text-[#4D5053]'
+                                : 'bg-[var(--kairo-surface)] border border-[var(--kairo-border)] text-[#4D5053]'
                             }`}
                           >
                             {ev.daysUntil === 0
@@ -1863,22 +1982,22 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="rounded-3xl bg-white border border-dashed border-[#CFD8E3] p-10 text-center space-y-3"
+            className="rounded-3xl bg-[var(--kairo-surface)] border border-dashed border-[#CFD8E3] p-10 text-center space-y-3"
           >
             <div className="w-14 h-14 rounded-full bg-[#E8FBF0] text-[#009939] flex items-center justify-center mx-auto">
               <Upload className="w-6 h-6" />
             </div>
-            <h3 className="text-base font-black text-[#111111]">
+            <h3 className="text-base font-black text-[var(--kairo-ink)]">
               ยังไม่มีสินทรัพย์ในพอร์ต — เริ่มต้นด้วยการอัปโหลดสลิปซื้อขาย
             </h3>
-            <p className="text-xs text-[#6B7280] max-w-md mx-auto leading-relaxed">
+            <p className="text-xs text-[var(--kairo-ink-muted)] max-w-md mx-auto leading-relaxed">
               เมื่อคุณซื้อหรือขายหุ้น/สินทรัพย์แล้วนำสลิปมาอัปโหลดที่นี่ ระบบจะบันทึกเป็นฐานข้อมูล
               คำนวณต้นทุนเฉลี่ย และติดตามกำไร/ขาดทุนแบบเรียลไทม์ให้อัตโนมัติเมื่อซื้อเพิ่มในเดือนถัดไป
             </p>
             <div className="pt-2">
               <button
                 onClick={() => openModal(true)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#5DF591] hover:bg-[#4BE880] text-[#111111] text-xs font-extrabold cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#5DF591] hover:bg-[#4BE880] text-[var(--kairo-ink)] text-xs font-extrabold cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 <span>อัปโหลดสลิปแรกของคุณ</span>
@@ -1904,7 +2023,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                   transition={{ type: 'spring', stiffness: 320, damping: 28, delay: Math.min(idx * 0.05, 0.25) }}
                   whileHover={{ y: -3 }}
                   onClick={() => h.liveAsset && onSelectAsset(h.liveAsset)}
-                  className={`rounded-3xl bg-white border border-[#EAEEF4] p-5 shadow-[0_2px_16px_rgba(17,17,17,0.03)] hover:shadow-[0_12px_28px_rgba(17,17,17,0.08)] transition-shadow space-y-4 relative overflow-hidden ${
+                  className={`rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] p-5 shadow-[0_2px_16px_rgba(17,17,17,0.03)] hover:shadow-[0_12px_28px_rgba(17,17,17,0.08)] transition-shadow space-y-4 relative overflow-hidden ${
                     h.liveAsset ? 'cursor-pointer' : ''
                   }`}
                 >
@@ -1926,10 +2045,10 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                       )}
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-black text-lg text-[#111111] tracking-tight leading-none">
+                          <span className="font-black text-lg text-[var(--kairo-ink)] tracking-tight leading-none">
                             {h.symbol}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-[#FAFBFD] text-[#64748B] border border-[#EAEEF4] tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-[var(--kairo-surface-recessed)] text-[var(--kairo-ink-muted)] border border-[var(--kairo-border)] tabular-nums">
                             <span
                               className="w-2 h-2 rounded-full"
                               style={{ backgroundColor: accentColor }}
@@ -1937,7 +2056,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                             {h.weightPct.toFixed(1)}%
                           </span>
                         </div>
-                        <div className="text-xs font-medium text-[#64748B] truncate mt-1">
+                        <div className="text-xs font-medium text-[var(--kairo-ink-muted)] truncate mt-1">
                           {h.name}
                         </div>
                       </div>
@@ -1946,7 +2065,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     <div className="text-right shrink-0">
                       <PriceFlashSpan
                         price={h.livePrice}
-                        className="text-lg font-black text-[#111111] tabular-nums leading-none"
+                        className="text-lg font-black text-[var(--kairo-ink)] tabular-nums leading-none"
                       >
                         {formatCurrency(h.livePrice, h.currency)}
                       </PriceFlashSpan>
@@ -1965,16 +2084,16 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                   </div>
 
                   {/* Center Graphic Highlight: Cost vs Live Value + Big P&L Readout */}
-                  <div className="rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-3.5 space-y-2.5">
+                  <div className="rounded-2xl bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] p-3.5 space-y-2.5">
                     <div className="flex items-baseline justify-between gap-2 flex-wrap">
                       <div>
-                        <div className="text-[10.5px] font-bold text-[#64748B]">มูลค่าปัจจุบันในพอร์ต</div>
+                        <div className="text-[10.5px] font-bold text-[var(--kairo-ink-muted)]">มูลค่าปัจจุบันในพอร์ต</div>
                         <div className="flex items-baseline gap-2 mt-0.5">
-                          <span className="text-xl font-black text-[#111111] tabular-nums">
+                          <span className="text-xl font-black text-[var(--kairo-ink)] tabular-nums">
                             {formatCurrency(h.marketValueTHB, 'THB', 0, 0)}
                           </span>
                           {h.currency === 'USD' && (
-                            <span className="text-xs font-bold text-[#64748B] tabular-nums">
+                            <span className="text-xs font-bold text-[var(--kairo-ink-muted)] tabular-nums">
                               ({formatCurrency(h.marketValueNative, 'USD')})
                             </span>
                           )}
@@ -1982,7 +2101,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                       </div>
 
                       <div className="text-right">
-                        <div className="text-[10.5px] font-bold text-[#64748B]">กำไร / ขาดทุน</div>
+                        <div className="text-[10.5px] font-bold text-[var(--kairo-ink-muted)]">กำไร / ขาดทุน</div>
                         <div
                           className={`inline-flex items-center gap-1 text-sm font-black mt-0.5 tabular-nums ${
                             pnlUp ? 'text-[#009939]' : 'text-[#E11D48]'
@@ -2004,19 +2123,19 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     {/* Dual Visual Bar: Avg Cost vs Current Value */}
                     <div className="space-y-1.5 pt-1">
                       <div className="flex items-center gap-2 text-[10.5px] tabular-nums">
-                        <span className="w-12 font-bold text-[#64748B] shrink-0">ทุนเฉลี่ย</span>
+                        <span className="w-12 font-bold text-[var(--kairo-ink-muted)] shrink-0">ทุนเฉลี่ย</span>
                         <div className="flex-1 h-2 rounded-full bg-[#EAEFF5] overflow-hidden">
                           <div
                             className="h-full rounded-full bg-[#94A3B8]"
                             style={{ width: `${costBarW}%` }}
                           />
                         </div>
-                        <span className="font-extrabold text-[#64748B] w-16 text-right shrink-0">
+                        <span className="font-extrabold text-[var(--kairo-ink-muted)] w-16 text-right shrink-0">
                           {formatCurrency(h.avgCost, h.currency)}
                         </span>
                       </div>
                       <div className="flex items-center gap-2 text-[10.5px] tabular-nums">
-                        <span className="w-12 font-bold text-[#64748B] shrink-0">ราคาสด</span>
+                        <span className="w-12 font-bold text-[var(--kairo-ink-muted)] shrink-0">ราคาสด</span>
                         <div className="flex-1 h-2 rounded-full bg-[#EAEFF5] overflow-hidden">
                           <div
                             className={`h-full rounded-full transition-all duration-500 ${
@@ -2038,9 +2157,9 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
 
                   {/* Clean Action Footer: Shares Held + Quick Buy More + Open Chart */}
                   <div className="flex items-center justify-between gap-2 pt-0.5 text-xs">
-                    <div className="flex items-center gap-2 text-[#64748B] font-bold tabular-nums">
+                    <div className="flex items-center gap-2 text-[var(--kairo-ink-muted)] font-bold tabular-nums">
                       <span>ถืออยู่</span>
-                      <span className="font-black text-[#111111]">
+                      <span className="font-black text-[var(--kairo-ink)]">
                         {formatShares(h.shares)} หุ้น
                       </span>
                     </div>
@@ -2052,13 +2171,13 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                           e.stopPropagation();
                           openQuickBuyForHolding(h);
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#E8FBF0] hover:bg-[#5DF591] text-[#009939] hover:text-[#111111] text-[11px] font-extrabold transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#E8FBF0] hover:bg-[#5DF591] text-[#009939] hover:text-[var(--kairo-ink)] text-[11px] font-extrabold transition cursor-pointer"
                       >
                         <Plus className="w-3 h-3" />
                         <span>ซื้อเพิ่ม</span>
                       </button>
                       {h.liveAsset && (
-                        <span className="inline-flex items-center gap-0.5 px-2.5 py-1.5 rounded-full bg-[#FAFBFD] border border-[#EAEEF4] text-[11px] font-extrabold text-[#111111]">
+                        <span className="inline-flex items-center gap-0.5 px-2.5 py-1.5 rounded-full bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] text-[11px] font-extrabold text-[var(--kairo-ink)]">
                           <span>ดูกราฟ</span>
                           <ArrowUpRight className="w-3 h-3 text-[#00B843]" />
                         </span>
@@ -2072,9 +2191,9 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
         )
       ) : (
         /* Slip & Transaction Ledger */
-        <div className="rounded-3xl bg-white border border-[#EAEEF4] p-4 sm:p-5 shadow-[0_2px_12px_rgba(17,17,17,0.03)] space-y-3">
+        <div className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] p-4 sm:p-5  space-y-3">
           {trades.length === 0 ? (
-            <div className="py-12 text-center text-xs text-[#6B7280]">
+            <div className="py-12 text-center text-xs text-[var(--kairo-ink-muted)]">
               ยังไม่มีประวัติสลิปที่บันทึกไว้
             </div>
           ) : (
@@ -2102,7 +2221,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                           />
                         </button>
                       ) : (
-                        <div className="w-11 h-11 rounded-xl bg-[#F6F8FB] border border-[#EAEEF4] flex items-center justify-center text-[#9AA1AB] shrink-0">
+                        <div className="w-11 h-11 rounded-xl bg-[#F6F8FB] border border-[var(--kairo-border)] flex items-center justify-center text-[#9AA1AB] shrink-0">
                           <Receipt className="w-5 h-5" />
                         </div>
                       )}
@@ -2118,7 +2237,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                           >
                             {isBuy ? 'ซื้อ (BUY)' : 'ขาย (SELL)'}
                           </span>
-                          <span className="font-black text-sm text-[#111111]">
+                          <span className="font-black text-sm text-[var(--kairo-ink)]">
                             {tr.symbol}
                           </span>
                           {tr.source === 'SLIP_AI' && (
@@ -2127,7 +2246,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-[#6B7280] mt-0.5">
+                        <div className="text-[11px] text-[var(--kairo-ink-muted)] mt-0.5">
                           {tr.tradeDate} • {formatShares(tr.shares)} หุ้น @{' '}
                           {formatCurrency(tr.price, tr.currency)}
                           {tr.fee > 0 && ` • ค่าธรรมเนียม ${formatCurrency(tr.fee, tr.currency)}`}
@@ -2142,7 +2261,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
 
                     <div className="flex items-center gap-3 shrink-0">
                       <div className="text-right">
-                        <div className="text-sm font-black text-[#111111] tabular-nums">
+                        <div className="text-sm font-black text-[var(--kairo-ink)] tabular-nums">
                           {formatCurrency(totalNative, tr.currency)}
                         </div>
                         {tr.currency === 'USD' && (
@@ -2182,25 +2301,25 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 16 }}
               transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-              className="w-full max-w-3xl rounded-3xl bg-white border border-[#EAEEF4] shadow-2xl overflow-hidden my-auto"
+              className="w-full max-w-3xl rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] shadow-2xl overflow-hidden my-auto"
             >
-              <div className="px-6 py-4 border-b border-[#EAEEF4] flex items-center justify-between">
+              <div className="px-6 py-4 border-b border-[var(--kairo-border)] flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-full bg-[#5DF591] text-[#111111] flex items-center justify-center">
+                  <div className="w-9 h-9 rounded-full bg-[var(--kairo-accent)] text-white flex items-center justify-center">
                     <Sparkles className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-base font-black text-[#111111]">
+                    <h3 className="text-base font-black text-[var(--kairo-ink)]">
                       อัปโหลดสลิปซื้อขาย & บันทึกลงพอร์ต
                     </h3>
-                    <p className="text-[11px] text-[#6B7280]">
+                    <p className="text-[11px] text-[var(--kairo-ink-muted)]">
                       ระบบจะอ่านข้อมูลจากสลิป กรอกอัตโนมัติ และคำนวณต้นทุนเฉลี่ยสะสมให้ทันที
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={() => setShowUploadModal(false)}
-                  className="p-2 rounded-full hover:bg-[#F6F8FB] text-[#6B7280] cursor-pointer"
+                  className="p-2 rounded-full hover:bg-[#F6F8FB] text-[var(--kairo-ink-muted)] cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -2232,16 +2351,16 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                       className="h-64 rounded-2xl border-2 border-dashed border-[#CBD5E1] hover:border-[#00C853] bg-[#F6F8FB] flex flex-col items-center justify-center text-center p-5 cursor-pointer transition space-y-2"
                     >
                       <ImageIcon className="w-9 h-9 text-[#00B843]" />
-                      <div className="text-xs font-extrabold text-[#111111]">
+                      <div className="text-xs font-extrabold text-[var(--kairo-ink)]">
                         คลิกหรือลากรูปสลิปซื้อขายมาวางที่นี่
                       </div>
-                      <div className="text-[11px] text-[#6B7280]">
+                      <div className="text-[11px] text-[var(--kairo-ink-muted)]">
                         รองรับสลิปซื้อ/ขายหุ้นสหรัฐฯ, ETF, หุ้นไทย, ทองคำ (PNG / JPG)
                       </div>
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      <div className="relative rounded-2xl overflow-hidden border border-[#EAEEF4] bg-[#F6F8FB]">
+                      <div className="relative rounded-2xl overflow-hidden border border-[var(--kairo-border)] bg-[#F6F8FB]">
                         <img
                           src={slipDataUrl}
                           alt="Trade Slip"
@@ -2250,7 +2369,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                         {parsingSlip && (
                           <div className="absolute inset-0 bg-white/88 backdrop-blur-xs flex flex-col items-center justify-center gap-2.5 px-5">
                             <Loader2 className="w-6 h-6 animate-spin text-[#00B843]" />
-                            <span className="text-xs font-extrabold text-[#111111] text-center">
+                            <span className="text-xs font-extrabold text-[var(--kairo-ink)] text-center">
                               {ocrStatusText}
                             </span>
                             <div className="w-full max-w-[180px] h-2 rounded-full bg-[#E2E8F0] overflow-hidden">
@@ -2265,7 +2384,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="w-full py-2 rounded-full bg-[#F6F8FB] hover:bg-[#EAEFF5] text-xs font-bold text-[#111111] cursor-pointer"
+                        className="w-full py-2 rounded-full bg-[#F6F8FB] hover:bg-[#EAEFF5] text-xs font-bold text-[var(--kairo-ink)] cursor-pointer"
                       >
                         เปลี่ยนรูปสลิปใหม่
                       </button>
@@ -2273,7 +2392,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                   )}
 
                   {parseMessage && (
-                    <div className="rounded-2xl bg-[#F6F8FB] border border-[#EAEEF4] px-3 py-2 text-[11px] font-semibold text-[#4D5053] flex items-start gap-1.5">
+                    <div className="rounded-2xl bg-[#F6F8FB] border border-[var(--kairo-border)] px-3 py-2 text-[11px] font-semibold text-[#4D5053] flex items-start gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 text-[#00B843] shrink-0 mt-0.5" />
                       <span>{parseMessage}</span>
                     </div>
@@ -2288,8 +2407,8 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                       onClick={() => setSide('BUY')}
                       className={`py-2.5 rounded-full text-xs font-black border transition cursor-pointer ${
                         side === 'BUY'
-                          ? 'bg-[#5DF591] border-[#00C853] text-[#111111]'
-                          : 'bg-[#F6F8FB] border-[#E2E7EE] text-[#6B7280]'
+                          ? 'bg-[#5DF591] border-[#00C853] text-[var(--kairo-ink)]'
+                          : 'bg-[#F6F8FB] border-[#E2E7EE] text-[var(--kairo-ink-muted)]'
                       }`}
                     >
                       ซื้อ (BUY)
@@ -2300,7 +2419,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                       className={`py-2.5 rounded-full text-xs font-black border transition cursor-pointer ${
                         side === 'SELL'
                           ? 'bg-[#FFE4E8] border-[#EB3B5A] text-[#BE123C]'
-                          : 'bg-[#F6F8FB] border-[#E2E7EE] text-[#6B7280]'
+                          : 'bg-[#F6F8FB] border-[#E2E7EE] text-[var(--kairo-ink-muted)]'
                       }`}
                     >
                       ขาย (SELL)
@@ -2308,7 +2427,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                   </div>
 
                   <div className="relative">
-                    <label className="text-[11px] font-bold text-[#6B7280] block mb-1">
+                    <label className="text-[11px] font-bold text-[var(--kairo-ink-muted)] block mb-1">
                       ชื่อย่อหุ้น / ETF / ทองคำ
                     </label>
                     <input
@@ -2317,10 +2436,10 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                       onChange={(e) => handleSymbolSearch(e.target.value)}
                       placeholder="เช่น NVDA, AAPL, SCHD, PTT, XAUUSD"
                       required
-                      className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F8FB] border border-[#E2E7EE] text-sm font-black text-[#111111] uppercase focus:bg-white focus:border-[#111111]"
+                      className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F8FB] border border-[#E2E7EE] text-sm font-black text-[var(--kairo-ink)] uppercase focus:bg-[var(--kairo-surface)] focus:border-[#111111]"
                     />
                     {symbolSuggestions.length > 0 && (
-                      <div className="absolute z-20 left-0 right-0 mt-1 rounded-2xl bg-white border border-[#EAEEF4] shadow-xl divide-y divide-[#F1F4F9] max-h-44 overflow-y-auto">
+                      <div className="absolute z-20 left-0 right-0 mt-1 rounded-2xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] shadow-xl divide-y divide-[#F1F4F9] max-h-44 overflow-y-auto">
                         {symbolSuggestions.map((s) => (
                           <button
                             key={s.id}
@@ -2329,8 +2448,8 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                             className="w-full px-3.5 py-2 text-left hover:bg-[#F6F8FB] flex items-center justify-between text-xs cursor-pointer"
                           >
                             <div>
-                              <span className="font-black text-[#111111]">{s.symbol}</span>{' '}
-                              <span className="text-[#6B7280]">{s.name}</span>
+                              <span className="font-black text-[var(--kairo-ink)]">{s.symbol}</span>{' '}
+                              <span className="text-[var(--kairo-ink-muted)]">{s.name}</span>
                             </div>
                             <span className="font-bold text-[#009939]">
                               {formatCurrency(s.price, s.currency)}
@@ -2343,7 +2462,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="text-[11px] font-bold text-[#6B7280] block mb-1">
+                      <label className="text-[11px] font-bold text-[var(--kairo-ink-muted)] block mb-1">
                         จำนวนหุ้น (Shares)
                       </label>
                       <input
@@ -2354,11 +2473,11 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                         onChange={(e) => setShares(e.target.value)}
                         placeholder="เช่น 1.5432"
                         required
-                        className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F8FB] border border-[#E2E7EE] text-sm font-bold text-[#111111]"
+                        className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F8FB] border border-[#E2E7EE] text-sm font-bold text-[var(--kairo-ink)]"
                       />
                     </div>
                     <div>
-                      <label className="text-[11px] font-bold text-[#6B7280] block mb-1">
+                      <label className="text-[11px] font-bold text-[var(--kairo-ink-muted)] block mb-1">
                         ราคาต่อหุ้น ({currency})
                       </label>
                       <input
@@ -2369,27 +2488,27 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                         onChange={(e) => setPrice(e.target.value)}
                         placeholder="เช่น 145.50"
                         required
-                        className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F8FB] border border-[#E2E7EE] text-sm font-bold text-[#111111]"
+                        className="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F8FB] border border-[#E2E7EE] text-sm font-bold text-[var(--kairo-ink)]"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2.5">
                     <div>
-                      <label className="text-[11px] font-bold text-[#6B7280] block mb-1">
+                      <label className="text-[11px] font-bold text-[var(--kairo-ink-muted)] block mb-1">
                         สกุลเงิน
                       </label>
                       <select
                         value={currency}
                         onChange={(e) => setCurrency(e.target.value as 'USD' | 'THB')}
-                        className="w-full px-3 py-2.5 rounded-2xl bg-[#F6F8FB] border border-[#E2E7EE] text-xs font-extrabold text-[#111111]"
+                        className="w-full px-3 py-2.5 rounded-2xl bg-[#F6F8FB] border border-[#E2E7EE] text-xs font-extrabold text-[var(--kairo-ink)]"
                       >
                         <option value="USD">USD ($)</option>
                         <option value="THB">THB (฿)</option>
                       </select>
                     </div>
                     <div>
-                      <label className="text-[11px] font-bold text-[#6B7280] block mb-1">
+                      <label className="text-[11px] font-bold text-[var(--kairo-ink-muted)] block mb-1">
                         ค่าธรรมเนียม
                       </label>
                       <input
@@ -2398,11 +2517,11 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                         min="0"
                         value={fee}
                         onChange={(e) => setFee(e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-2xl bg-[#F6F8FB] border border-[#E2E7EE] text-xs font-bold text-[#111111]"
+                        className="w-full px-3 py-2.5 rounded-2xl bg-[#F6F8FB] border border-[#E2E7EE] text-xs font-bold text-[var(--kairo-ink)]"
                       />
                     </div>
                     <div>
-                      <label className="text-[11px] font-bold text-[#6B7280] block mb-1 flex items-center gap-1">
+                      <label className="text-[11px] font-bold text-[var(--kairo-ink-muted)] block mb-1 flex items-center gap-1">
                         <Calendar className="w-3 h-3" />
                         <span>วันที่</span>
                       </label>
@@ -2410,13 +2529,13 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                         type="date"
                         value={tradeDate}
                         onChange={(e) => setTradeDate(e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-2xl bg-[#F6F8FB] border border-[#E2E7EE] text-xs font-bold text-[#111111]"
+                        className="w-full px-3 py-2.5 rounded-2xl bg-[#F6F8FB] border border-[#E2E7EE] text-xs font-bold text-[var(--kairo-ink)]"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-bold text-[#6B7280] block mb-1">
+                    <label className="text-[11px] font-bold text-[var(--kairo-ink-muted)] block mb-1">
                       หมายเหตุ / สรุปจากสลิป
                     </label>
                     <input
@@ -2424,7 +2543,7 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
                       placeholder="เช่น ซื้อ DCA ประจำเดือน หรือแบ่งไม้เก็บแนวรับ"
-                      className="w-full px-3.5 py-2 rounded-2xl bg-[#F6F8FB] border border-[#E2E7EE] text-xs text-[#111111]"
+                      className="w-full px-3.5 py-2 rounded-2xl bg-[#F6F8FB] border border-[#E2E7EE] text-xs text-[var(--kairo-ink)]"
                     />
                   </div>
 
@@ -2432,14 +2551,14 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowUploadModal(false)}
-                      className="px-4 py-2.5 rounded-full bg-[#F6F8FB] text-xs font-bold text-[#6B7280] cursor-pointer"
+                      className="px-4 py-2.5 rounded-full bg-[#F6F8FB] text-xs font-bold text-[var(--kairo-ink-muted)] cursor-pointer"
                     >
                       ยกเลิก
                     </button>
                     <button
                       type="submit"
                       disabled={savingTrade}
-                      className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#5DF591] hover:bg-[#4BE880] text-[#111111] text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer disabled:opacity-60"
+                      className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#5DF591] hover:bg-[#4BE880] text-[var(--kairo-ink)] text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer disabled:opacity-60"
                     >
                       {savingTrade ? (
                         <Loader2 className="w-4 h-4 animate-spin" />

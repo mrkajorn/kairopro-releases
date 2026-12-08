@@ -80,8 +80,8 @@ export const EconomicCalendarCard: React.FC<EconomicCalendarCardProps> = ({
 
   if (!loading && events.length === 0) {
     return (
-      <section className="rounded-3xl bg-white border border-[#EAEEF4] px-4 py-3 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 text-xs font-bold text-[#64748B]">
+      <section className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] px-4 py-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 text-xs font-bold text-[var(--kairo-ink-muted)]">
           <CalendarClock className="w-4 h-4 text-[#E11D48] shrink-0" />
           <span>ปฏิทินข่าวเศรษฐกิจโหลดไม่สำเร็จชั่วคราว</span>
         </div>
@@ -96,7 +96,7 @@ export const EconomicCalendarCard: React.FC<EconomicCalendarCardProps> = ({
               .catch(() => {})
               .finally(() => setLoading(false));
           }}
-          className="px-3 py-1.5 rounded-full bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[11px] font-black text-[#111111] transition-colors cursor-pointer shrink-0"
+          className="px-3 py-1.5 rounded-full bg-[var(--kairo-surface-recessed)] hover:bg-[var(--kairo-border)] text-[11px] font-black text-[var(--kairo-ink)] transition-colors cursor-pointer shrink-0"
         >
           โหลดใหม่
         </button>
@@ -105,7 +105,7 @@ export const EconomicCalendarCard: React.FC<EconomicCalendarCardProps> = ({
   }
 
   return (
-    <section className="rounded-3xl bg-white border border-[#EAEEF4] p-4 sm:p-5 shadow-[0_2px_16px_rgba(17,17,17,0.03)] space-y-3">
+    <section className="rounded-2xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] p-4 sm:p-5 space-y-3">
       {/* Header Row — Clickable to Expand/Collapse */}
       <div
         onClick={() => setExpanded((v) => !v)}
@@ -117,7 +117,7 @@ export const EconomicCalendarCard: React.FC<EconomicCalendarCardProps> = ({
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-xs sm:text-sm font-black text-[#111111]">
+              <h2 className="text-xs sm:text-sm font-black text-[var(--kairo-ink)]">
                 ปฏิทินข่าวเศรษฐกิจโลก (เวลาไทย)
               </h2>
               {upcomingHighEvents.length > 0 && (
@@ -128,9 +128,9 @@ export const EconomicCalendarCard: React.FC<EconomicCalendarCardProps> = ({
               )}
             </div>
             {nextBigEvent ? (
-              <p className="text-[11px] font-semibold text-[#64748B] truncate mt-0.5">
+              <p className="text-[11px] font-semibold text-[var(--kairo-ink-muted)] truncate mt-0.5">
                 ถัดไป: {CURRENCY_FLAGS[nextBigEvent.country] || '🌐'} {nextBigEvent.country}{' '}
-                <strong className="text-[#111111]">{nextBigEvent.titleThai}</strong> •{' '}
+                <strong className="text-[var(--kairo-ink)]">{nextBigEvent.titleThai}</strong> •{' '}
                 {nextBigEvent.dateThai} {nextBigEvent.timeThai} (
                 <span className="text-[#E11D48] font-extrabold">
                   {formatCountdownThai(nextBigEvent.ts, nowMs)}
@@ -138,7 +138,7 @@ export const EconomicCalendarCard: React.FC<EconomicCalendarCardProps> = ({
                 )
               </p>
             ) : (
-              <p className="text-[11px] font-semibold text-[#64748B] mt-0.5">
+              <p className="text-[11px] font-semibold text-[var(--kairo-ink-muted)] mt-0.5">
                 ติดตามตัวเลข CPI, Non-Farm, FOMC และดอกเบี้ยธนาคารกลางโลก
               </p>
             )}
@@ -149,7 +149,7 @@ export const EconomicCalendarCard: React.FC<EconomicCalendarCardProps> = ({
           {loading ? (
             <Loader2 className="w-4 h-4 animate-spin text-[#00B843]" />
           ) : (
-            <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#FAFBFD] border border-[#EAEEF4] text-[11px] font-extrabold text-[#111111]">
+            <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] text-[11px] font-extrabold text-[var(--kairo-ink)]">
               <span>{expanded ? 'ย่อลง' : 'ดูตารางข่าว'}</span>
               <ChevronDown
                 className={`w-3.5 h-3.5 transition-transform duration-200 ${
@@ -174,14 +174,14 @@ export const EconomicCalendarCard: React.FC<EconomicCalendarCardProps> = ({
             <div className="pt-2 border-t border-[#F1F4F8] space-y-3">
               {/* Filter Controls */}
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="inline-flex bg-[#FAFBFD] border border-[#EAEEF4] p-0.5 rounded-full">
+                <div className="inline-flex bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] p-0.5 rounded-full">
                   <button
                     type="button"
                     onClick={() => setImpactFilter('HIGH')}
                     className={`px-3 py-1 rounded-full text-[11px] font-extrabold transition cursor-pointer ${
                       impactFilter === 'HIGH'
                         ? 'bg-[#EB3B5A] text-white'
-                        : 'text-[#64748B] hover:text-[#111111]'
+                        : 'text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)]'
                     }`}
                   >
                     🔴 กล่องแดง (แรงมาก)
@@ -192,7 +192,7 @@ export const EconomicCalendarCard: React.FC<EconomicCalendarCardProps> = ({
                     className={`px-3 py-1 rounded-full text-[11px] font-extrabold transition cursor-pointer ${
                       impactFilter === 'ALL'
                         ? 'kairo-spring-pill text-white'
-                        : 'text-[#64748B] hover:text-[#111111]'
+                        : 'text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)]'
                     }`}
                   >
                     ทั้งหมด ({events.length})
@@ -207,8 +207,8 @@ export const EconomicCalendarCard: React.FC<EconomicCalendarCardProps> = ({
                       onClick={() => setCcyFilter(c)}
                       className={`px-2.5 py-1 rounded-full text-[10.5px] font-extrabold border transition cursor-pointer shrink-0 ${
                         ccyFilter === c
-                          ? 'bg-[#5DF591] border-[#5DF591] text-[#111111]'
-                          : 'bg-[#FAFBFD] border-[#EAEEF4] text-[#64748B] hover:text-[#111111]'
+                          ? 'bg-[#5DF591] border-[#5DF591] text-[var(--kairo-ink)]'
+                          : 'bg-[var(--kairo-surface-recessed)] border-[var(--kairo-border)] text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)]'
                       }`}
                     >
                       {c === 'ALL' ? 'ทั้งหมด' : `${CURRENCY_FLAGS[c] || ''} ${c}`}
@@ -219,7 +219,7 @@ export const EconomicCalendarCard: React.FC<EconomicCalendarCardProps> = ({
 
               {/* Event Grid */}
               {filteredEvents.length === 0 ? (
-                <div className="rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] py-6 text-center text-xs font-bold text-[#64748B]">
+                <div className="rounded-2xl bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] py-6 text-center text-xs font-bold text-[var(--kairo-ink-muted)]">
                   ไม่พบข่าวเศรษฐกิจตามตัวกรองที่เลือกในสัปดาห์นี้
                 </div>
               ) : (
@@ -231,7 +231,7 @@ export const EconomicCalendarCard: React.FC<EconomicCalendarCardProps> = ({
                     return (
                       <div
                         key={ev.id}
-                        className={`rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-3 flex items-start justify-between gap-2.5 ${
+                        className={`rounded-2xl bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] p-3 flex items-start justify-between gap-2.5 ${
                           isPast ? 'opacity-65' : ''
                         }`}
                       >
@@ -239,9 +239,9 @@ export const EconomicCalendarCard: React.FC<EconomicCalendarCardProps> = ({
                           {/* Impact + Currency Column */}
                           <div className="flex flex-col items-center gap-1 shrink-0 min-w-[46px]">
                             <span className="text-base leading-none">
-                              {CURRENCY_FLAGS[ev.country] || <Globe className="w-4 h-4 text-[#64748B]" />}
+                              {CURRENCY_FLAGS[ev.country] || <Globe className="w-4 h-4 text-[var(--kairo-ink-muted)]" />}
                             </span>
-                            <span className="text-[10px] font-black text-[#111111]">
+                            <span className="text-[10px] font-black text-[var(--kairo-ink)]">
                               {ev.country}
                             </span>
                             <span
@@ -250,7 +250,7 @@ export const EconomicCalendarCard: React.FC<EconomicCalendarCardProps> = ({
                                   ? 'bg-[#FFF0F2] text-[#E11D48] border border-[#FECDD3]'
                                   : isMed
                                   ? 'bg-[#FFF9EB] text-[#D97706] border border-[#FDE68A]'
-                                  : 'bg-[#F1F5F9] text-[#64748B]'
+                                  : 'bg-[var(--kairo-surface-recessed)] text-[var(--kairo-ink-muted)]'
                               }`}
                             >
                               {isHigh ? 'แรงมาก' : isMed ? 'กลาง' : 'เบา'}
@@ -258,20 +258,20 @@ export const EconomicCalendarCard: React.FC<EconomicCalendarCardProps> = ({
                           </div>
 
                           <div className="min-w-0">
-                            <div className="text-xs font-black text-[#111111] leading-snug">
+                            <div className="text-xs font-black text-[var(--kairo-ink)] leading-snug">
                               {ev.titleThai}
                             </div>
                             {ev.titleThai !== ev.title && (
-                              <div className="text-[10px] font-medium text-[#64748B] truncate mt-0.5">
+                              <div className="text-[10px] font-medium text-[var(--kairo-ink-muted)] truncate mt-0.5">
                                 {ev.title}
                               </div>
                             )}
-                            <div className="flex items-center gap-2 flex-wrap mt-1 text-[10.5px] font-bold text-[#64748B] tabular-nums">
+                            <div className="flex items-center gap-2 flex-wrap mt-1 text-[10.5px] font-bold text-[var(--kairo-ink-muted)] tabular-nums">
                               <span>
                                 {ev.dateThai} • {ev.timeThai}
                               </span>
                               {(ev.forecast || ev.previous) && (
-                                <span className="text-[#111111]">
+                                <span className="text-[var(--kairo-ink)]">
                                   {ev.forecast ? `คาด ${ev.forecast}` : ''}
                                   {ev.forecast && ev.previous ? ' / ' : ''}
                                   {ev.previous ? `เดิม ${ev.previous}` : ''}
@@ -284,7 +284,7 @@ export const EconomicCalendarCard: React.FC<EconomicCalendarCardProps> = ({
                         <span
                           className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 tabular-nums ${
                             isPast
-                              ? 'bg-[#F1F5F9] text-[#64748B]'
+                              ? 'bg-[var(--kairo-surface-recessed)] text-[var(--kairo-ink-muted)]'
                               : isHigh
                               ? 'bg-[#FFF0F2] text-[#E11D48]'
                               : 'bg-[#E8FBF0] text-[#009939]'

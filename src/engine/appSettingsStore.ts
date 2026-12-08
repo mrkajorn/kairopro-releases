@@ -1,5 +1,7 @@
 import type {
   AssetCategory,
+  KairoAIConfig,
+  KairoAIProvider,
   PortfolioTrade,
   UniverseAssetItem,
   UserGuidePrefs,
@@ -15,6 +17,7 @@ export interface AppRuntimeSettings {
   privacyHideBalances: boolean;
   soundEnabled: boolean;
   displayCurrency: DisplayCurrencyOption;
+  kairoAI: KairoAIConfig;
 }
 
 export interface RecentAssetEntry {
@@ -31,18 +34,86 @@ export interface RecentAssetEntry {
 const SETTINGS_KEY = 'kairo_app_settings_v1';
 const RECENTS_KEY = 'kairo_recent_assets_v1';
 
+export const DEFAULT_KAIRO_AI_CONFIG: KairoAIConfig = {
+  provider: 'AUTO',
+  embeddedModelId: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
+  geminiModel: 'gemini-2.5-flash',
+  openaiBaseUrl: 'https://api.openai.com/v1',
+  openaiApiKey: '',
+  openaiModel: 'gpt-4o-mini',
+  localBaseUrl: 'http://127.0.0.1:11434/v1',
+  localModel: 'qwen2.5:7b',
+  autoAnalyzeOnOpen: false,
+  defaultAccountBalanceUsd: 10000,
+  defaultStockRiskPct: 3,
+  defaultForexRiskPct: 1,
+  defaultForexLeverage: 100,
+};
+
 export const DEFAULT_APP_SETTINGS: AppRuntimeSettings = {
   fontScale: 'normal',
   powerMode: 'realtime',
   privacyHideBalances: false,
   soundEnabled: true,
   displayCurrency: 'NATIVE',
+  kairoAI: { ...DEFAULT_KAIRO_AI_CONFIG },
 };
+
+const VALID_PROVIDERS = new Set<KairoAIProvider>([
+  'AUTO',
+  'EMBEDDED_EDGE',
+  'GEMINI',
+  'OPENAI_COMPAT',
+  'LOCAL_LLM',
+  'QUANT_ONLY',
+]);
+
+function sanitizeKairoAIConfig(raw: any): KairoAIConfig {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_KAIRO_AI_CONFIG };
+  const provider: KairoAIProvider = VALID_PROVIDERS.has(raw.provider) ? raw.provider : 'AUTO';
+  const clampNum = (v: unknown, lo: number, hi: number, fallback: number) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
+  };
+  return {
+    provider,
+    embeddedModelId:
+      typeof raw.embeddedModelId === 'string' && raw.embeddedModelId.trim()
+        ? raw.embeddedModelId.trim()
+        : DEFAULT_KAIRO_AI_CONFIG.embeddedModelId,
+    geminiModel:
+      typeof raw.geminiModel === 'string' && raw.geminiModel.trim()
+        ? raw.geminiModel.trim()
+        : DEFAULT_KAIRO_AI_CONFIG.geminiModel,
+    openaiBaseUrl:
+      typeof raw.openaiBaseUrl === 'string' && raw.openaiBaseUrl.trim()
+        ? raw.openaiBaseUrl.trim()
+        : DEFAULT_KAIRO_AI_CONFIG.openaiBaseUrl,
+    openaiApiKey: typeof raw.openaiApiKey === 'string' ? raw.openaiApiKey.trim() : '',
+    openaiModel:
+      typeof raw.openaiModel === 'string' && raw.openaiModel.trim()
+        ? raw.openaiModel.trim()
+        : DEFAULT_KAIRO_AI_CONFIG.openaiModel,
+    localBaseUrl:
+      typeof raw.localBaseUrl === 'string' && raw.localBaseUrl.trim()
+        ? raw.localBaseUrl.trim()
+        : DEFAULT_KAIRO_AI_CONFIG.localBaseUrl,
+    localModel:
+      typeof raw.localModel === 'string' && raw.localModel.trim()
+        ? raw.localModel.trim()
+        : DEFAULT_KAIRO_AI_CONFIG.localModel,
+    autoAnalyzeOnOpen: Boolean(raw.autoAnalyzeOnOpen),
+    defaultAccountBalanceUsd: clampNum(raw.defaultAccountBalanceUsd, 50, 100_000_000, 10000),
+    defaultStockRiskPct: clampNum(raw.defaultStockRiskPct, 0.5, 10, 3),
+    defaultForexRiskPct: clampNum(raw.defaultForexRiskPct, 0.25, 5, 1),
+    defaultForexLeverage: clampNum(raw.defaultForexLeverage, 1, 1000, 100),
+  };
+}
 
 export function loadAppSettings(): AppRuntimeSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return { ...DEFAULT_APP_SETTINGS };
+    if (!raw) return { ...DEFAULT_APP_SETTINGS, kairoAI: { ...DEFAULT_KAIRO_AI_CONFIG } };
     const parsed = JSON.parse(raw);
     return {
       fontScale:
@@ -53,9 +124,10 @@ export function loadAppSettings(): AppRuntimeSettings {
       privacyHideBalances: Boolean(parsed?.privacyHideBalances),
       soundEnabled: parsed?.soundEnabled !== false,
       displayCurrency: parsed?.displayCurrency === 'THB' ? 'THB' : 'NATIVE',
+      kairoAI: sanitizeKairoAIConfig(parsed?.kairoAI),
     };
   } catch {
-    return { ...DEFAULT_APP_SETTINGS };
+    return { ...DEFAULT_APP_SETTINGS, kairoAI: { ...DEFAULT_KAIRO_AI_CONFIG } };
   }
 }
 

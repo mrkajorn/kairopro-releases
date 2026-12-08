@@ -595,3 +595,68 @@ export interface PortfolioSummary {
   holdings: PortfolioHolding[];
   closedRealizedPnlTHB: number;
 }
+
+// ── Kairo Core Dual-Engine Hybrid AI Protocol ──
+
+export type KairoCoreSignal = 'STRONG BUY' | 'BUY' | 'WAIT' | 'SELL' | 'STRONG SELL';
+export type KairoCorePlanStatus = 'ACTIVE' | 'TP1_HIT' | 'TP2_HIT' | 'SL_BREACHED';
+export type KairoAIProvider =
+  | 'AUTO'
+  | 'EMBEDDED_EDGE'
+  | 'GEMINI'
+  | 'OPENAI_COMPAT'
+  | 'LOCAL_LLM'
+  | 'QUANT_ONLY';
+
+export interface KairoAIConfig {
+  provider: KairoAIProvider;
+  embeddedModelId: string;
+  geminiModel: string;
+  openaiBaseUrl: string;
+  openaiApiKey?: string;
+  openaiModel: string;
+  localBaseUrl: string;
+  localModel: string;
+  autoAnalyzeOnOpen: boolean;
+  defaultAccountBalanceUsd: number;
+  defaultStockRiskPct: number;
+  defaultForexRiskPct: number;
+  defaultForexLeverage: number;
+}
+
+export interface KairoCoreNumericLevels {
+  entryLow: number | null;
+  entryHigh: number | null;
+  stopLoss: number | null;
+  tp1: number | null;
+  tp2: number | null;
+  direction: 'LONG' | 'SHORT' | 'NEUTRAL';
+}
+
+export interface KairoCoreAnalysis {
+  analysis_engine: 'Stock' | 'Forex';
+  market_context: string;
+  conviction_score: number;
+  signal: KairoCoreSignal;
+  execution_plan: {
+    entry_zone: string;
+    stop_loss: string;
+    take_profit_levels: string[];
+    position_sizing: {
+      risk_amount_usd: string;
+      recommended_size: string;
+    };
+  };
+  beginner_translation: string;
+  _meta?: {
+    provider: 'EMBEDDED_EDGE' | 'GEMINI' | 'OPENAI_COMPAT' | 'LOCAL_LLM' | 'QUANT_FALLBACK';
+    model: string;
+    generatedAt: string;
+    latencyMs: number;
+    verifiedMathNote?: string;
+    levels?: KairoCoreNumericLevels;
+    accountBalanceUsd?: number;
+    riskPct?: number;
+    leverage?: number;
+  };
+}

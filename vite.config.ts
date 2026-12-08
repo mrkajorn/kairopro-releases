@@ -17,6 +17,7 @@ export default defineConfig({
           if (id.includes('tesseract')) return 'vendor-ocr';
           if (id.includes('qrcode')) return 'vendor-qr';
           if (id.includes('lucide-react')) return 'vendor-icons';
+          if (id.includes('@mlc-ai/web-llm')) return 'vendor-webllm';
         },
       },
     },

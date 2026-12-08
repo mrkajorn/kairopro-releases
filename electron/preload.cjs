@@ -15,6 +15,12 @@ contextBridge.exposeInMainWorld('kairoDesktop', {
   getDesktopPrefs: () => ipcRenderer.invoke('kairo:getDesktopPrefs'),
   setDesktopPrefs: (patch) => ipcRenderer.invoke('kairo:setDesktopPrefs', patch),
   setBadgeCount: (count) => ipcRenderer.invoke('kairo:setBadgeCount', count),
+  invokeAI: (req) => ipcRenderer.invoke('kairo:invokeAI', req),
+  ollamaStatus: () => ipcRenderer.invoke('kairo:ollamaStatus'),
+  ollamaInstall: () => ipcRenderer.invoke('kairo:ollamaInstall'),
+  ollamaStart: () => ipcRenderer.invoke('kairo:ollamaStart'),
+  ollamaPull: (model) => ipcRenderer.invoke('kairo:ollamaPull', model),
+  ollamaPullStatus: () => ipcRenderer.invoke('kairo:ollamaPullStatus'),
   openExternal: (url) => ipcRenderer.invoke('kairo:openExternal', url),
   onUpdateStatus: (callback) => {
     if (typeof callback !== 'function') return () => {};

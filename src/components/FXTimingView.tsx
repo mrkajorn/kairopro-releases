@@ -180,17 +180,17 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
       <EconomicCalendarCard defaultExpanded={false} />
 
       {/* 1. HEADER & 14-CURRENCY VISUAL SELECTOR GRID */}
-      <section className="rounded-3xl bg-white border border-[#EAEEF4] p-4 sm:p-5 shadow-[0_2px_16px_rgba(17,17,17,0.025)] space-y-4">
+      <section className="rounded-3xl kairo-surface p-4 sm:p-5 space-y-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-[#111111] text-[#5DF591] flex items-center justify-center shrink-0">
-              <ArrowLeftRight className="w-4 h-4" />
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl kairo-ai-gradient text-white flex items-center justify-center shrink-0 shadow-[0_6px_16px_-4px_rgba(37,99,235,0.45)]">
+              <ArrowLeftRight className="w-4.5 h-4.5" />
             </div>
             <div>
-              <h1 className="text-base font-black text-[#111111] leading-tight">
+              <h1 className="text-base font-black text-[var(--kairo-ink)] leading-tight">
                 อัตราแลกเปลี่ยนเรียลไทม์ ({FX_CURRENCY_METAS.length} สกุลเงินโลก)
               </h1>
-              <p className="text-xs font-semibold text-[#64748B]">
+              <p className="text-xs font-semibold text-[var(--kairo-ink-muted)]">
                 เทียบค่าเงินบาทไทย (THB) สด 24 ชม. พร้อมสัญญาณจังหวะแลกคุ้ม
               </p>
             </div>
@@ -203,7 +203,7 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                 label={fxAnalysis.session === 'CLOSED' ? 'ตลาดปิดสุดสัปดาห์' : 'เรทสด 24 ชม.'}
               />
             )}
-            <div className="flex items-center overflow-x-auto no-scrollbar max-w-full bg-[#F4F6FA] p-1 rounded-full border border-[#EAEEF4]">
+            <div className="flex items-center overflow-x-auto no-scrollbar max-w-full kairo-recessed p-1 rounded-full">
               {(
                 [
                   { id: 'ALL', label: `ทั้งหมด (${FX_CURRENCY_METAS.length})` },
@@ -220,14 +220,14 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                     whileTap={{ scale: 0.96 }}
                     onClick={() => setRegionFilter(tab.id)}
                     className={`relative px-3 py-1 rounded-full text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                      active ? 'text-white' : 'text-[#64748B] hover:text-[#111111]'
+                      active ? 'text-white' : 'text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)]'
                     }`}
                   >
                     {active && (
                       <motion.span
                         layoutId="kairo-fx-region"
                         transition={{ type: 'spring', stiffness: 440, damping: 32 }}
-                        className="absolute inset-0 rounded-full kairo-spring-pill shadow-xs"
+                        className="absolute inset-0 rounded-full kairo-ai-gradient shadow-xs"
                       />
                     )}
                     <span className="relative z-10">{tab.label}</span>
@@ -264,10 +264,10 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                   onSelectCode(meta.code);
                   setHoverIdx(null);
                 }}
-                className={`rounded-2xl p-3 text-left border transition-colors cursor-pointer flex flex-col justify-between gap-2 ${
+                className={`rounded-2xl p-3 text-left border transition-all cursor-pointer flex flex-col justify-between gap-2 ${
                   isSelected
-                    ? 'kairo-spring-pill text-white border-[#00C853] ring-2 ring-[#5DF591]/35 shadow-md'
-                    : 'bg-[#FAFBFD] hover:bg-white border-[#EAEEF4] hover:border-[#CBD5E1] text-[#111111]'
+                    ? 'kairo-ai-gradient text-white border-blue-500 ring-2 ring-blue-500/30 shadow-[0_10px_24px_-8px_rgba(37,99,235,0.55)]'
+                    : 'kairo-recessed hover:bg-[var(--kairo-surface)] hover:border-[var(--kairo-border-strong)] text-[var(--kairo-ink)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
@@ -292,7 +292,7 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                   <div className="flex items-center justify-between gap-1 mt-0.5">
                     <span
                       className={`text-[10px] font-bold truncate ${
-                        isSelected ? 'text-[#94A3B8]' : 'text-[#64748B]'
+                        isSelected ? 'text-white/80' : 'text-[var(--kairo-ink-muted)]'
                       }`}
                     >
                       {meta.unit > 1 ? `/${meta.unit}` : meta.countryThai}
@@ -302,11 +302,11 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                         className={`text-[10px] font-extrabold tabular-nums ${
                           isCheaperToday
                             ? isSelected
-                              ? 'text-[#5DF591]'
-                              : 'text-[#009939]'
+                              ? 'text-[#6EE7B7]'
+                              : 'text-[#0E7F5F] dark:text-[#4AD1A6]'
                             : isSelected
                             ? 'text-[#FDA4AF]'
-                            : 'text-[#E11D48]'
+                            : 'text-[#B53149] dark:text-[#F07C8F]'
                         }`}
                       >
                         {item.changePercent > 0 ? '+' : ''}
@@ -341,7 +341,7 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
 
       {/* 2. PRO 2-COLUMN FX COCKPIT */}
       {!fxAnalysis ? (
-        <div className="rounded-3xl bg-white border border-[#EAEEF4] py-16 text-center text-sm text-[#64748B]">
+        <div className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] py-16 text-center text-sm text-[var(--kairo-ink-muted)]">
           กำลังดึงอัตราแลกเปลี่ยนจริงทั้ง 14 สกุลเงิน...
         </div>
       ) : (
@@ -349,20 +349,20 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
           {/* LEFT 7 COLS: HERO VERDICT + VISUAL GAUGES + 1:1 HISTORICAL CHART */}
           <div className="lg:col-span-7 space-y-5 min-w-0">
             {/* Hero Rate + RSI Gauge + 1Y Percentile Scale */}
-            <section className="rounded-3xl bg-white border border-[#EAEEF4] p-5 sm:p-6 shadow-[0_2px_16px_rgba(17,17,17,0.025)] space-y-5">
+            <section className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] p-5 sm:p-6 shadow-[0_2px_16px_rgba(17,17,17,0.025)] space-y-5">
               <div className="flex items-start justify-between gap-4 flex-wrap">
                 <div className="flex items-center gap-3.5">
                   <img
                     src={getAssetLogoUrl(fxAnalysis.meta.svgLogoid)}
                     alt={fxAnalysis.meta.code}
-                    className="w-12 h-12 rounded-full object-cover border-2 border-[#EAEEF4] shadow-2xs shrink-0"
+                    className="w-12 h-12 rounded-full object-cover border-2 border-[var(--kairo-border)] shadow-2xs shrink-0"
                   />
                   <div>
-                    <div className="text-xs font-bold text-[#64748B]">
+                    <div className="text-xs font-bold text-[var(--kairo-ink-muted)]">
                       {fxAnalysis.meta.currencyThai} ({fxAnalysis.meta.unitLabel})
                     </div>
                     <div className="flex items-baseline gap-2.5 flex-wrap mt-0.5">
-                      <span className="text-3xl sm:text-4xl font-black text-[#111111] tracking-tight tabular-nums">
+                      <span className="text-3xl sm:text-4xl font-black text-[var(--kairo-ink)] tracking-tight tabular-nums">
                         ฿{fxAnalysis.currentRate.toFixed(fxAnalysis.meta.decimals)}
                       </span>
                       <span
@@ -383,7 +383,7 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenFXAlert(fxAnalysis)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#5DF591] hover:bg-[#4BE880] text-[#111111] text-xs font-extrabold transition cursor-pointer shadow-2xs"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#5DF591] hover:bg-[#4BE880] text-[var(--kairo-ink)] text-xs font-extrabold transition cursor-pointer shadow-2xs"
                 >
                   <BellPlus className="w-4 h-4" />
                   <span>ตั้งเตือนเรท</span>
@@ -395,7 +395,7 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                 <div
                   className={`sm:col-span-7 rounded-2xl p-4 border flex flex-col justify-between gap-2.5 ${
                     fxAnalysis.verdict === 'EXCHANGE_NOW'
-                      ? 'bg-[#EEFCF3] border-[#BBF7D0]'
+                      ? 'bg-[#0F9670]/10 border-[#0F9670]/28'
                       : fxAnalysis.verdict === 'WAIT_THB_WEAK'
                       ? 'bg-[#FFF1F3] border-[#FECDD3]'
                       : 'bg-[#FFF9EB] border-[#FDE68A]'
@@ -410,31 +410,31 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                       <Clock className="w-6 h-6 text-[#B45309] shrink-0" />
                     )}
                     <div>
-                      <div className="text-sm font-black text-[#111111]">
+                      <div className="text-sm font-black text-[var(--kairo-ink)]">
                         {fxAnalysis.verdictTitle}
                       </div>
-                      <div className="text-xs font-semibold text-[#475569]">
+                      <div className="text-xs font-semibold text-[var(--kairo-ink-secondary)]">
                         {fxAnalysis.verdictSubtitle}
                       </div>
                     </div>
                   </div>
-                  <p className="text-[13px] text-[#334155] font-medium leading-relaxed">
+                  <p className="text-[13px] text-[var(--kairo-ink-secondary)] font-medium leading-relaxed">
                     {fxAnalysis.headline}
                   </p>
                 </div>
 
-                <div className="sm:col-span-5 rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-3 flex flex-col items-center justify-center">
+                <div className="sm:col-span-5 rounded-2xl bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] p-3 flex flex-col items-center justify-center">
                   <RsiGaugeSVG rsi={fxAnalysis.rsi14} />
                 </div>
               </div>
 
               {/* Proportional 1-Year Rate Gauge */}
-              <div className="rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-4 space-y-3">
+              <div className="rounded-2xl bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] p-4 space-y-3">
                 <div className="flex items-center justify-between text-xs font-extrabold">
                   <span className="text-[#009939]">
                     ถูกสุด 1 ปี ฿{fxAnalysis.min1y.toFixed(fxAnalysis.meta.decimals)}
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#E5EAF0] text-[#111111] tabular-nums">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[var(--kairo-surface)] border border-[var(--kairo-border)] text-[var(--kairo-ink)] tabular-nums">
                     Percentile {fxAnalysis.percentile1y}%
                   </span>
                   <span className="text-[#E11D48]">
@@ -454,21 +454,21 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                 </div>
 
                 <div className="grid grid-cols-3 gap-2.5 text-center">
-                  <div className="bg-white rounded-xl py-2.5 px-2 border border-[#EAEEF4]">
-                    <div className="text-[11px] font-bold text-[#64748B]">เฉลี่ย 1 เดือน</div>
-                    <div className="text-sm font-black text-[#111111] mt-0.5 tabular-nums">
+                  <div className="bg-[var(--kairo-surface)] rounded-xl py-2.5 px-2 border border-[var(--kairo-border)]">
+                    <div className="text-[11px] font-bold text-[var(--kairo-ink-muted)]">เฉลี่ย 1 เดือน</div>
+                    <div className="text-sm font-black text-[var(--kairo-ink)] mt-0.5 tabular-nums">
                       ฿{fxAnalysis.avg30d.toFixed(fxAnalysis.meta.decimals)}
                     </div>
                   </div>
-                  <div className="bg-white rounded-xl py-2.5 px-2 border border-[#EAEEF4]">
+                  <div className="bg-[var(--kairo-surface)] rounded-xl py-2.5 px-2 border border-[var(--kairo-border)]">
                     <div className="text-[11px] font-bold text-[#0284C7]">เฉลี่ย 3 เดือน</div>
                     <div className="text-sm font-black text-[#0284C7] mt-0.5 tabular-nums">
                       ฿{fxAnalysis.avg90d.toFixed(fxAnalysis.meta.decimals)}
                     </div>
                   </div>
-                  <div className="bg-white rounded-xl py-2.5 px-2 border border-[#EAEEF4]">
-                    <div className="text-[11px] font-bold text-[#64748B]">เฉลี่ย 1 ปี</div>
-                    <div className="text-sm font-black text-[#111111] mt-0.5 tabular-nums">
+                  <div className="bg-[var(--kairo-surface)] rounded-xl py-2.5 px-2 border border-[var(--kairo-border)]">
+                    <div className="text-[11px] font-bold text-[var(--kairo-ink-muted)]">เฉลี่ย 1 ปี</div>
+                    <div className="text-sm font-black text-[var(--kairo-ink)] mt-0.5 tabular-nums">
                       ฿{fxAnalysis.avg1y.toFixed(fxAnalysis.meta.decimals)}
                     </div>
                   </div>
@@ -478,19 +478,19 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
 
             {/* True 1:1 Responsive Historical FX Chart */}
             {chart && (
-              <section className="rounded-3xl bg-white border border-[#EAEEF4] p-5 sm:p-6 shadow-[0_2px_16px_rgba(17,17,17,0.025)] space-y-3">
+              <section className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] p-5 sm:p-6 shadow-[0_2px_16px_rgba(17,17,17,0.025)] space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-base font-black text-[#111111]">
+                    <h2 className="text-base font-black text-[var(--kairo-ink)]">
                       กราฟเรท {fxAnalysis.meta.code}/THB ย้อนหลัง
                     </h2>
-                    <div className="text-xs text-[#64748B] font-semibold">
+                    <div className="text-xs text-[var(--kairo-ink-muted)] font-semibold">
                       เส้นประน้ำเงิน = เฉลี่ย 3 เดือน (฿
                       {fxAnalysis.avg90d.toFixed(fxAnalysis.meta.decimals)})
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1 bg-[#F4F6FA] p-1 rounded-full border border-[#EAEEF4] text-xs">
+                  <div className="flex items-center gap-1 bg-[var(--kairo-surface-recessed)] p-1 rounded-full border border-[var(--kairo-border)] text-xs">
                     {[
                       { label: '1M', bars: 22 },
                       { label: '3M', bars: 65 },
@@ -507,7 +507,7 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                         className={`px-3 py-1 rounded-full font-extrabold cursor-pointer transition ${
                           rangeBars === t.bars
                             ? 'bg-[#111111] text-white'
-                            : 'text-[#64748B] hover:text-[#111111]'
+                            : 'text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)]'
                         }`}
                       >
                         {t.label}
@@ -519,7 +519,7 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                 <div
                   ref={chartWrapRef}
                   style={{ height: chartH }}
-                  className="relative w-full rounded-2xl bg-[#FAFBFD] border border-[#EEF2F6] overflow-hidden select-none cursor-crosshair touch-none"
+                  className="relative w-full rounded-2xl bg-[var(--kairo-surface-recessed)] border border-[#EEF2F6] overflow-hidden select-none cursor-crosshair touch-none"
                   onMouseMove={(e) => handleChartPointer(e.clientX)}
                   onMouseLeave={() => setHoverIdx(null)}
                   onTouchStart={(e) => e.touches[0] && handleChartPointer(e.touches[0].clientX)}
@@ -655,7 +655,7 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                         left: `${Math.min(82, Math.max(18, (chart.troughPt.x / chartW) * 100))}%`,
                         top: Math.min(chartH - 26, chart.troughPt.y + 8),
                       }}
-                      className="absolute -translate-x-1/2 px-2 py-0.5 rounded-full bg-white/95 border border-[#BBF7D0] text-[11px] font-black text-[#008531] pointer-events-none whitespace-nowrap tabular-nums"
+                      className="absolute -translate-x-1/2 px-2 py-0.5 rounded-full bg-white/95 border border-[#0F9670]/28 text-[11px] font-black text-[#008531] pointer-events-none whitespace-nowrap tabular-nums"
                     >
                       ถูกสุด ฿{chart.troughPt.rate.toFixed(fxAnalysis.meta.decimals)}
                     </div>
@@ -688,13 +688,13 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
           {/* RIGHT 5 COLS: LIVE 2-WAY CONVERTER + VISUAL 3-TRANCHE PLANNER */}
           <div className="lg:col-span-5 space-y-5 min-w-0">
             {/* Live Two-Way Currency Converter */}
-            <section className="rounded-3xl bg-white border border-[#EAEEF4] p-5 shadow-[0_2px_16px_rgba(17,17,17,0.025)] space-y-3.5">
+            <section className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] p-5 shadow-[0_2px_16px_rgba(17,17,17,0.025)] space-y-3.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-xl bg-[#E8FBF0] text-[#009939] flex items-center justify-center">
                     <Sparkles className="w-4 h-4" />
                   </div>
-                  <h3 className="text-sm font-black text-[#111111]">แปลงค่าเงินสดแบบเรียลไทม์</h3>
+                  <h3 className="text-sm font-black text-[var(--kairo-ink)]">แปลงค่าเงินสดแบบเรียลไทม์</h3>
                 </div>
                 <motion.button
                   type="button"
@@ -704,17 +704,17 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                     setConverterMode((m) => (m === 'THB_TO_FX' ? 'FX_TO_THB' : 'THB_TO_FX'))
                   }
                   title="สลับทิศทางการแปลง"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F4F6FA] hover:bg-[#EAEFF5] text-xs font-extrabold text-[#111111] transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--kairo-surface-recessed)] hover:bg-[#EAEFF5] text-xs font-extrabold text-[var(--kairo-ink)] transition cursor-pointer"
                 >
                   <ArrowLeftRight className="w-3.5 h-3.5 text-[#00B843]" />
                   <span>สลับฝั่ง</span>
                 </motion.button>
               </div>
 
-              <div className="rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-4 space-y-3">
+              <div className="rounded-2xl bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] p-4 space-y-3">
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <div className="text-[11px] font-bold text-[#64748B]">
+                    <div className="text-[11px] font-bold text-[var(--kairo-ink-muted)]">
                       {converterMode === 'THB_TO_FX'
                         ? 'จำนวนเงินบาท (THB)'
                         : `จำนวน${fxAnalysis.meta.currencyThai} (${fxAnalysis.meta.code})`}
@@ -730,8 +730,8 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                           onClick={() => setConverterInput(String(preset))}
                           className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold transition cursor-pointer tabular-nums ${
                             Number(converterInput) === preset
-                              ? 'bg-[#5DF591] text-[#111111]'
-                              : 'bg-white border border-[#EAEEF4] text-[#64748B] hover:text-[#111111]'
+                              ? 'bg-[var(--kairo-accent)] text-white'
+                              : 'bg-[var(--kairo-surface)] border border-[var(--kairo-border)] text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)]'
                           }`}
                         >
                           {converterMode === 'THB_TO_FX'
@@ -742,7 +742,7 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                     </div>
                   </div>
                   <div className="mt-1.5 flex items-baseline gap-2">
-                    <span className="text-xl font-black text-[#111111]">
+                    <span className="text-xl font-black text-[var(--kairo-ink)]">
                       {converterMode === 'THB_TO_FX' ? '฿' : fxAnalysis.meta.symbolPrefix}
                     </span>
                     <input
@@ -750,14 +750,14 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                       min="0"
                       value={converterInput}
                       onChange={(e) => setConverterInput(e.target.value)}
-                      className="w-full bg-transparent text-2xl font-black text-[#111111] tabular-nums focus:outline-none"
+                      className="w-full bg-transparent text-2xl font-black text-[var(--kairo-ink)] tabular-nums focus:outline-none"
                     />
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-[#EAEEF4] space-y-1.5">
+                <div className="pt-3 border-t border-[var(--kairo-border)] space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#64748B]">แลกได้จริงประมาณ</span>
+                    <span className="text-xs font-bold text-[var(--kairo-ink-muted)]">แลกได้จริงประมาณ</span>
                     <span className="text-xl font-black text-[#009939] tabular-nums">
                       {convertedResult}
                     </span>
@@ -767,7 +767,7 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                     const savingTHB = Math.round(convNumeric * (diffPct / 100));
                     return (
                       <div className="flex items-center justify-between text-[11px] font-bold">
-                        <span className="text-[#64748B]">เทียบค่าเฉลี่ย 90 วัน</span>
+                        <span className="text-[var(--kairo-ink-muted)]">เทียบค่าเฉลี่ย 90 วัน</span>
                         <span className={savingTHB >= 0 ? 'text-[#009939]' : 'text-[#E11D48]'}>
                           {savingTHB >= 0
                             ? `คุ้มกว่าเฉลี่ย +฿${savingTHB.toLocaleString()} (+${diffPct.toFixed(1)}%)`
@@ -781,22 +781,22 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
             </section>
 
             {/* Visual 3-Step Split Exchange Planner */}
-            <section className="rounded-3xl bg-white border border-[#EAEEF4] p-5 shadow-[0_2px_16px_rgba(17,17,17,0.025)] space-y-4">
-              <div className="flex items-center gap-2 text-base font-black text-[#111111]">
+            <section className="rounded-3xl bg-[var(--kairo-surface)] border border-[var(--kairo-border)] p-5 shadow-[0_2px_16px_rgba(17,17,17,0.025)] space-y-4">
+              <div className="flex items-center gap-2 text-base font-black text-[var(--kairo-ink)]">
                 <Calculator className="w-5 h-5 text-[#00B843]" />
                 <span>แผนแบ่งไม้แลก {fxAnalysis.meta.code}</span>
               </div>
 
-              <div className="rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-3.5 space-y-2.5">
+              <div className="rounded-2xl bg-[var(--kairo-surface-recessed)] border border-[var(--kairo-border)] p-3.5 space-y-2.5">
                 <div className="flex items-baseline gap-2">
-                  <span className="text-xl font-black text-[#111111]">฿</span>
+                  <span className="text-xl font-black text-[var(--kairo-ink)]">฿</span>
                   <input
                     type="number"
                     step="1000"
                     min="0"
                     value={budgetTHB}
                     onChange={(e) => setBudgetTHB(e.target.value)}
-                    className="w-full bg-transparent text-2xl font-black text-[#111111] tabular-nums focus:outline-none"
+                    className="w-full bg-transparent text-2xl font-black text-[var(--kairo-ink)] tabular-nums focus:outline-none"
                   />
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -808,7 +808,7 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                       className={`px-3 py-1 rounded-full text-xs font-extrabold transition cursor-pointer ${
                         Number(budgetTHB) === v
                           ? 'bg-[#111111] text-white'
-                          : 'bg-white border border-[#E2E7EE] text-[#475569]'
+                          : 'bg-[var(--kairo-surface)] border border-[#E2E7EE] text-[var(--kairo-ink-secondary)]'
                       }`}
                     >
                       ฿{(v / 1000).toFixed(0)}k
@@ -834,7 +834,7 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                     />
                   ))}
                 </div>
-                <div className="flex justify-between text-[11px] font-extrabold text-[#64748B] tabular-nums">
+                <div className="flex justify-between text-[11px] font-extrabold text-[var(--kairo-ink-muted)] tabular-nums">
                   {fxAnalysis.tranches.map((tr) => (
                     <span key={tr.step}>
                       ไม้ {tr.step}: {tr.allocationPct}%
@@ -854,26 +854,26 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
                       key={tr.step}
                       className={`rounded-2xl p-3.5 border space-y-1.5 ${
                         ready
-                          ? 'bg-[#EEFCF3] border-[#BBF7D0]'
-                          : 'bg-[#FAFBFD] border-[#EAEEF4]'
+                          ? 'bg-[#0F9670]/10 border-[#0F9670]/28'
+                          : 'bg-[var(--kairo-surface-recessed)] border-[var(--kairo-border)]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
                           className={`text-xs font-extrabold px-2.5 py-0.5 rounded-full ${
                             ready
-                              ? 'bg-[#5DF591] text-[#111111]'
-                              : 'bg-white border border-[#DCE3EC] text-[#475569]'
+                              ? 'bg-[var(--kairo-accent)] text-white'
+                              : 'bg-[var(--kairo-surface)] border border-[#DCE3EC] text-[var(--kairo-ink-secondary)]'
                           }`}
                         >
                           ไม้ {tr.step} • {tr.allocationPct}%
                         </span>
-                        <span className="text-xs font-black text-[#111111] tabular-nums">
+                        <span className="text-xs font-black text-[var(--kairo-ink)] tabular-nums">
                           เป้า ฿{tr.targetRate.toFixed(fxAnalysis.meta.decimals)}
                         </span>
                       </div>
-                      <div className="text-xs font-bold text-[#334155]">{tr.label}</div>
-                      <div className="text-sm font-black text-[#009939] pt-1 border-t border-black/5 tabular-nums">
+                      <div className="text-xs font-bold text-[var(--kairo-ink-secondary)]">{tr.label}</div>
+                      <div className="text-sm font-black text-[#0E7F5F] dark:text-[#4AD1A6] pt-1 border-t border-[var(--kairo-border)] tabular-nums">
                         {formatCurrency(thbForTranche, 'THB', 0, 0)} ≈{' '}
                         {formatForeignAmount(thbForTranche, tr.targetRate)}
                       </div>
@@ -885,7 +885,7 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowReasons((v) => !v)}
-                className="w-full py-2.5 px-3.5 rounded-2xl bg-[#F4F6FA] hover:bg-[#EAEFF5] flex items-center justify-between text-xs font-extrabold text-[#475569] cursor-pointer"
+                className="w-full py-2.5 px-3.5 rounded-2xl bg-[var(--kairo-surface-recessed)] hover:bg-[var(--kairo-border)] flex items-center justify-between text-xs font-extrabold text-[var(--kairo-ink-secondary)] cursor-pointer"
               >
                 <span>เหตุผลเชิงลึกจากเรทจริง (RSI {fxAnalysis.rsi14})</span>
                 <ChevronDown
@@ -894,7 +894,7 @@ export const FXTimingView: React.FC<FXTimingViewProps> = ({
               </button>
 
               {showReasons && (
-                <ul className="space-y-1.5 text-[13px] text-[#334155] leading-relaxed">
+                <ul className="space-y-1.5 text-[13px] text-[var(--kairo-ink-secondary)] leading-relaxed">
                   {fxAnalysis.reasons.map((r, idx) => (
                     <li key={idx} className="flex items-start gap-2">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#00C853] shrink-0 mt-2" />

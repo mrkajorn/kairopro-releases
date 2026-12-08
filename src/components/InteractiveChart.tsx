@@ -534,8 +534,8 @@ function computeMagicOverlays(
     activePlan?.reasoningThai ||
     aiReport?.chartAnalysisThai ||
     (fibs.impulseDirection === 'DOWN'
-      ? `กราฟเพิ่งทิ้งตัวจากยอด High ลงสร้างฐาน Low และกำลังทดสอบโซนพัก Fibonacci / แนวต้านเพื่อเลือกทางต่อ`
-      : `กราฟฟื้นตัวจากฐาน Low ขึ้นทำยอด High และกำลังพักฐานตามสัดส่วน Fibonacci เหนือแนวรับสำคัญ`);
+      ? `กราฟเพิ่งทิ้งตัวจากยอด High ลงสร้างฐาน Low และกำลังทดสอบโซนแนวต้านสำคัญเพื่อเลือกทางต่อ`
+      : `กราฟฟื้นตัวจากฐาน Low ขึ้นทำยอด High และกำลังพักฐานเหนือแนวรับสำคัญ`);
 
   // Build SMC Zones (Order Block, Demand, Supply, FVG) — prefer backend Forex AI SMC if present, else compute from visible candles
   const fxSmc = activePlan?.fxSignals?.smcLevels;
@@ -670,7 +670,7 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({
   const [showBB, setShowBB] = useState<boolean>(false);
   const [showVolume, setShowVolume] = useState<boolean>(true);
   const [showPlanOverlay, setShowPlanOverlay] = useState<boolean>(true);
-  const [showMagicOverlay, setShowMagicOverlay] = useState<boolean>(false);
+  const showMagicOverlay = false;
   const [showToolsMenu, setShowToolsMenu] = useState<boolean>(false);
   const [hoveredCandle, setHoveredCandle] = useState<RawCandle | null>(null);
   const [isDark, setIsDark] = useState<boolean>(() =>
@@ -847,29 +847,29 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({
       width: Math.max(280, el.clientWidth || 640),
       height: 350,
       layout: {
-        background: { type: ColorType.Solid, color: isDark ? '#141416' : '#FFFFFF' },
-        textColor: isDark ? '#8E929B' : '#64748B',
+        background: { type: ColorType.Solid, color: isDark ? '#121B2B' : '#FBFDFF' },
+        textColor: isDark ? '#90A6C4' : '#4C6280',
         fontFamily: '"Plus Jakarta Sans", "Noto Sans Thai", system-ui, sans-serif',
         fontSize: 11,
         attributionLogo: false,
       },
       grid: {
         vertLines: { visible: false },
-        horzLines: { color: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.045)' },
+        horzLines: { color: isDark ? 'rgba(166,194,235,0.06)' : 'rgba(24,46,80,0.05)' },
       },
       crosshair: {
         mode: CrosshairMode.Normal,
         vertLine: {
-          color: isDark ? 'rgba(148,163,184,0.35)' : 'rgba(15,23,42,0.25)',
+          color: isDark ? 'rgba(166,194,235,0.34)' : 'rgba(24,46,80,0.24)',
           width: 1,
           style: LineStyle.Dashed,
-          labelBackgroundColor: isDark ? '#27272A' : '#111111',
+          labelBackgroundColor: isDark ? '#1F2D45' : '#0E1A2B',
         },
         horzLine: {
-          color: isDark ? 'rgba(148,163,184,0.35)' : 'rgba(15,23,42,0.25)',
+          color: isDark ? 'rgba(166,194,235,0.34)' : 'rgba(24,46,80,0.24)',
           width: 1,
           style: LineStyle.Dashed,
-          labelBackgroundColor: isDark ? '#27272A' : '#111111',
+          labelBackgroundColor: isDark ? '#1F2D45' : '#0E1A2B',
         },
       },
       rightPriceScale: {
@@ -960,21 +960,21 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({
     if (!chart) return;
     chart.applyOptions({
       layout: {
-        background: { type: ColorType.Solid, color: isDark ? '#141416' : '#FFFFFF' },
-        textColor: isDark ? '#8E929B' : '#64748B',
+        background: { type: ColorType.Solid, color: isDark ? '#121B2B' : '#FBFDFF' },
+        textColor: isDark ? '#90A6C4' : '#4C6280',
       },
       grid: {
         vertLines: { visible: false },
-        horzLines: { color: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.045)' },
+        horzLines: { color: isDark ? 'rgba(166,194,235,0.06)' : 'rgba(24,46,80,0.05)' },
       },
       crosshair: {
         vertLine: {
-          color: isDark ? 'rgba(148,163,184,0.35)' : 'rgba(15,23,42,0.25)',
-          labelBackgroundColor: isDark ? '#27272A' : '#111111',
+          color: isDark ? 'rgba(166,194,235,0.34)' : 'rgba(24,46,80,0.24)',
+          labelBackgroundColor: isDark ? '#1F2D45' : '#0E1A2B',
         },
         horzLine: {
-          color: isDark ? 'rgba(148,163,184,0.35)' : 'rgba(15,23,42,0.25)',
-          labelBackgroundColor: isDark ? '#27272A' : '#111111',
+          color: isDark ? 'rgba(166,194,235,0.34)' : 'rgba(24,46,80,0.24)',
+          labelBackgroundColor: isDark ? '#1F2D45' : '#0E1A2B',
         },
       },
       rightPriceScale: {
@@ -1348,29 +1348,7 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({
         );
       }
 
-      // Complete Fibonacci Retracement & Extension Ladder in Magic Mode
-      if (magicData.fibs) {
-        const fibRows: Array<{ val: number; title: string; color: string; width?: 1 | 2 }> = [
-          { val: magicData.fibs.fib382, title: 'Fib 38.2% (พักตื้น)', color: 'rgba(56, 189, 248, 0.50)' },
-          { val: magicData.fibs.fib500, title: 'Fib 50.0% (กึ่งกลาง)', color: 'rgba(56, 189, 248, 0.65)' },
-          { val: magicData.fibs.fib618, title: 'Fib 61.8% ★ (Golden)', color: '#0EA5E9', width: 1 },
-          { val: magicData.fibs.ext1272, title: 'Fib 127.2% (เป้าไกล)', color: 'rgba(168, 85, 247, 0.55)' },
-        ];
-        for (const f of fibRows) {
-          if (f.val > 0) {
-            priceLinesRef.current.push(
-              main.createPriceLine({
-                price: f.val,
-                color: f.color,
-                lineWidth: f.width || 1,
-                lineStyle: LineStyle.Dotted,
-                axisLabelVisible: true,
-                title: f.title,
-              })
-            );
-          }
-        }
-      }
+      // Clean AI Chart Overlay: Fibonacci lines intentionally omitted per user design — Entry Zone + TP1/TP2 + SL only
     } else {
       magicResSeriesRef.current?.setData([]);
       magicSupSeriesRef.current?.setData([]);
@@ -1420,7 +1398,7 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({
         );
       }
 
-      if (showMagicOverlay && activePlan.takeProfit2 > 0) {
+      if ((showPlanOverlay || showMagicOverlay) && activePlan.takeProfit2 > 0) {
         priceLinesRef.current.push(
           main.createPriceLine({
             price: activePlan.takeProfit2,
@@ -1438,23 +1416,10 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({
           main.createPriceLine({
             price: activePlan.stopLoss,
             color: '#F43F5E',
-            lineWidth: 1,
+            lineWidth: 2,
             lineStyle: LineStyle.Dashed,
             axisLabelVisible: true,
             title: slLabel,
-          })
-        );
-      }
-
-      if (!showMagicOverlay && activePlan.fxSignals?.fibLevels?.fib618 && activePlan.fxSignals.fibLevels.fib618 > 0) {
-        priceLinesRef.current.push(
-          main.createPriceLine({
-            price: activePlan.fxSignals.fibLevels.fib618,
-            color: '#0EA5E9',
-            lineWidth: 1,
-            lineStyle: LineStyle.Dotted,
-            axisLabelVisible: true,
-            title: 'Fib 61.8%',
           })
         );
       }
@@ -1495,27 +1460,27 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({
     <div className="space-y-3 select-none">
       {/* Row 1: Calm, Minimal Control Bar — Real-Time Curve Pill + AI Plan/Magic/Tools */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="inline-flex items-center gap-2 rounded-xl bg-[#F4F6FA] px-3 py-1.5 border border-[#E2E8F0]">
+        <div className="inline-flex items-center gap-2 rounded-xl kairo-recessed px-3 py-1.5">
           {prepared.periodChangePct >= 0 ? (
-            <TrendingUp className="w-3.5 h-3.5 text-[#00A83E]" />
+            <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
           ) : (
-            <TrendingDown className="w-3.5 h-3.5 text-[#E11D48]" />
+            <TrendingDown className="w-3.5 h-3.5 text-rose-500" />
           )}
-          <span className="text-xs font-extrabold text-[#111111]">
+          <span className="text-xs font-extrabold text-[var(--kairo-ink)]">
             กราฟราคาเรียลไทม์ ({timeframe})
           </span>
           <span
             className={`text-[11px] font-black tabular-nums px-1.5 py-0.5 rounded-md ${
               prepared.periodChangePct >= 0
-                ? 'bg-[#EEFCF3] text-[#00A83E]'
-                : 'bg-[#FFF1F3] text-[#E11D48]'
+                ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                : 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
             }`}
           >
             {formatPercent(prepared.periodChangePct)}
           </span>
         </div>
 
-        {/* Right: AI Plan + Magic + Compact Indicators Popover */}
+        {/* Right: Kairo Core Plan Overlay + Real-Data Indicators Popover */}
         <div className="flex items-center gap-1.5">
           {activePlan && (
             <button
@@ -1523,27 +1488,14 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({
               onClick={() => setShowPlanOverlay((v) => !v)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
                 showPlanOverlay
-                  ? 'bg-[#FFF9EB] border-[#F59E0B] text-[#B45309]'
-                  : 'bg-white border-[#E2E8F0] text-[#64748B] hover:text-[#111111]'
+                  ? 'bg-[var(--kairo-accent-soft)] border-[var(--kairo-accent)]/40 text-[var(--kairo-accent)]'
+                  : 'kairo-recessed text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)]'
               }`}
             >
               <Flag className="w-3.5 h-3.5" />
-              <span>แผน AI</span>
+              <span>แผน Kairo Core</span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={() => setShowMagicOverlay((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
-              showMagicOverlay
-                ? 'bg-[#F3E8FF] border-[#C084FC] text-[#7E22CE]'
-                : 'bg-white border-[#E2E8F0] text-[#64748B] hover:text-[#111111]'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Magic</span>
-          </button>
 
           <div ref={toolsPopoverRef} className="relative">
             <button
@@ -1551,14 +1503,14 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({
               onClick={() => setShowToolsMenu((v) => !v)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
                 showToolsMenu || activeExtraCount > 0
-                  ? 'bg-[#111111] border-[#111111] text-white'
-                  : 'bg-white border-[#E2E8F0] text-[#64748B] hover:text-[#111111]'
+                  ? 'bg-[var(--kairo-accent)] border-[var(--kairo-accent)] text-white'
+                  : 'kairo-recessed text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)]'
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>ตัวชี้วัด</span>
               {activeExtraCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-[#5DF591] text-[#111111] text-[10px] font-black">
+                <span className="px-1.5 py-0.2 rounded-full bg-white/22 text-white text-[10px] font-black">
                   {activeExtraCount}
                 </span>
               )}
@@ -1571,52 +1523,52 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 4, scale: 0.97 }}
                   transition={{ duration: 0.14 }}
-                  className="absolute right-0 mt-2 w-56 rounded-2xl bg-white border border-[#E2E8F0] shadow-[0_16px_40px_rgba(15,23,42,0.16)] p-2 z-30 space-y-1"
+                  className="absolute right-0 mt-2 w-56 rounded-2xl kairo-surface shadow-[var(--kairo-shadow-elevated)] p-2 z-30 space-y-1"
                 >
                   <button
                     type="button"
                     onClick={() => setShowEMA((v) => !v)}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-[#F4F6FA] text-xs font-bold text-[#111111] transition cursor-pointer"
+                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-[var(--kairo-surface-recessed)] text-xs font-bold text-[var(--kairo-ink)] transition cursor-pointer"
                   >
                     <span>เส้นค่าเฉลี่ย (EMA 20/50/200)</span>
                     <span
                       className={`w-2.5 h-2.5 rounded-full ${
-                        showEMA ? 'bg-[#00C853]' : 'bg-[#CBD5E1]'
+                        showEMA ? 'bg-[#0F9670] dark:bg-[#30C596]' : 'bg-[var(--kairo-svg-track)]'
                       }`}
                     />
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowBB((v) => !v)}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-[#F4F6FA] text-xs font-bold text-[#111111] transition cursor-pointer"
+                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-[var(--kairo-surface-recessed)] text-xs font-bold text-[var(--kairo-ink)] transition cursor-pointer"
                   >
                     <span>กรอบความผันผวน (BB)</span>
                     <span
                       className={`w-2.5 h-2.5 rounded-full ${
-                        showBB ? 'bg-[#00C853]' : 'bg-[#CBD5E1]'
+                        showBB ? 'bg-[#0F9670] dark:bg-[#30C596]' : 'bg-[var(--kairo-svg-track)]'
                       }`}
                     />
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowVolume((v) => !v)}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-[#F4F6FA] text-xs font-bold text-[#111111] transition cursor-pointer"
+                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-[var(--kairo-surface-recessed)] text-xs font-bold text-[var(--kairo-ink)] transition cursor-pointer"
                   >
                     <span>ปริมาณซื้อขาย (Volume)</span>
                     <span
                       className={`w-2.5 h-2.5 rounded-full ${
-                        showVolume ? 'bg-[#00C853]' : 'bg-[#CBD5E1]'
+                        showVolume ? 'bg-[#0F9670] dark:bg-[#30C596]' : 'bg-[var(--kairo-svg-track)]'
                       }`}
                     />
                   </button>
-                  <div className="border-t border-[#F1F5F9] my-1 pt-1">
+                  <div className="border-t border-[var(--kairo-border)] my-1 pt-1">
                     <button
                       type="button"
                       onClick={() => {
                         handleResetZoom();
                         setShowToolsMenu(false);
                       }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[#F4F6FA] text-xs font-bold text-[#64748B] hover:text-[#111111] transition cursor-pointer"
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[var(--kairo-surface-recessed)] text-xs font-bold text-[var(--kairo-ink-muted)] hover:text-[var(--kairo-ink)] transition cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>รีเซ็ตระยะซูมกราฟ</span>
@@ -1696,14 +1648,14 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({
         </div>
       </div>
 
-      {/* Main Clean TradingView Canvas (Uncluttered, Zero Permanent Overlay Pills!) */}
-      <div className="relative w-full h-[350px] rounded-2xl border border-[#EAEEF4] bg-white overflow-hidden">
+      {/* Main Clean TradingView Canvas (Seamless Midnight Slate / Nordic Porcelain) */}
+      <div className="relative w-full h-[350px] rounded-2xl border border-[var(--kairo-border)] bg-[var(--kairo-surface)] overflow-hidden">
         <div ref={containerRef} className="w-full h-full" />
 
         {/* Subtle Transient Pill ONLY while loading older history or when reached full listing start */}
         {!loading && loadingMoreHistory && (
           <div className="absolute top-2.5 left-2.5 z-10 pointer-events-none">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 dark:bg-[#1C1C1F]/90 border border-[#E2E8F0] text-[10px] font-bold text-[#00A83E] shadow-xs backdrop-blur-xs">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full kairo-glass-bar border text-[10px] font-bold text-[#0E7F5F] dark:text-[#4AD1A6] shadow-xs">
               <Loader2 className="w-3 h-3 animate-spin" />
               <span>กำลังโหลดข้อมูลจริงย้อนหลัง...</span>
             </span>
@@ -1712,195 +1664,66 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({
 
         {!loading && !loadingMoreHistory && !hasMoreHistory && prepared.visibleBars.length > 0 && (
           <div className="absolute top-2.5 left-2.5 z-10 pointer-events-none">
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/80 dark:bg-[#1C1C1F]/80 border border-[#E2E8F0] text-[10px] font-semibold text-[#94A3B8] backdrop-blur-xs">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full kairo-glass-bar border text-[10px] font-semibold text-[var(--kairo-ink-muted)]">
               ครบข้อมูลจริงตั้งแต่ปี {prepared.rangeLabel}
             </span>
           </div>
         )}
 
         {loading && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-white/75 dark:bg-[#141416]/75 backdrop-blur-[2px]">
-            <Loader2 className="w-6 h-6 text-[#00C853] animate-spin" />
-            <span className="text-xs font-bold text-[#64748B]">กำลังโหลดกราฟ ({timeframe})...</span>
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[var(--kairo-surface)]/80 backdrop-blur-[2px]">
+            <Loader2 className="w-6 h-6 text-[var(--kairo-accent)] animate-spin" />
+            <span className="text-xs font-bold text-[var(--kairo-ink-muted)]">กำลังโหลดกราฟ ({timeframe})...</span>
           </div>
         )}
 
         {!loading && prepared.visibleBars.length === 0 && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1.5 px-6 text-center bg-white/90 dark:bg-[#141416]/90">
-            <Activity className="w-7 h-7 text-[#94A3B8]" />
-            <div className="text-xs font-extrabold text-[#111111]">
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1.5 px-6 text-center bg-[var(--kairo-surface)]/92">
+            <Activity className="w-7 h-7 text-[var(--kairo-ink-subtle)]" />
+            <div className="text-xs font-extrabold text-[var(--kairo-ink)]">
               ยังไม่มีข้อมูลราคาสำหรับไทม์เฟรม {timeframe}
             </div>
-            <div className="text-[11px] font-medium text-[#64748B]">
+            <div className="text-[11px] font-medium text-[var(--kairo-ink-muted)]">
               ลองสลับไปดูไทม์เฟรม 1M, 3M หรือ 1Y แทนครับ
             </div>
           </div>
         )}
       </div>
 
-      {/* Simple 3-Chip Plain-Thai Plan Summary (Action- & Direction-Aware & Responsive on 375px!) */}
+      {/* Clean Kairo Core 3-Level Summary Bar (Entry Zone | TP1 | SL — Zero Legacy Magic Map) */}
       {showPlanOverlay && activePlan && (
         <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-xl bg-[#FFF9EB] border border-[#FDE68A] px-2 py-2 flex flex-col justify-center min-w-0">
-            <div className="text-[10px] font-bold text-[#B45309] truncate">
+          <div className="rounded-xl kairo-recessed border-[#B47415]/25 dark:border-[#E5AF52]/25 px-2.5 py-2 flex flex-col justify-center min-w-0">
+            <div className="text-[10px] font-extrabold text-[#965F0E] dark:text-[#EBB962] truncate">
               {activePlan.direction === 'SHORT'
-                ? activePlan.action === 'ENTRY'
-                  ? 'โซนเข้า SELL'
-                  : 'โซนดัก SELL'
-                : activePlan.action === 'EXIT'
-                ? 'แนวรับเฝ้าระวัง'
+                ? 'โซนเข้า SELL'
                 : activePlan.action === 'WAIT'
-                ? 'โซนรอรับ'
-                : 'โซนเข้าซื้อ'}
+                ? 'โซนรอรับ (Entry)'
+                : 'โซนเข้าซื้อ (Entry)'}
             </div>
-            <div className="text-[11px] sm:text-xs font-black text-[#111111] tabular-nums mt-0.5 leading-tight">
+            <div className="text-[11px] sm:text-xs font-black text-[var(--kairo-ink)] tabular-nums mt-0.5 leading-tight">
               <span className="block sm:inline">{formatAssetPrice(activePlan.entryLow, asset)}</span>
               <span className="hidden sm:inline"> – </span>
-              <span className="block sm:inline text-[10px] sm:text-xs font-bold sm:font-black text-[#92400E] sm:text-[#111111]">
+              <span className="block sm:inline text-[10px] sm:text-xs font-bold sm:font-black text-[var(--kairo-ink-secondary)] sm:text-[var(--kairo-ink)]">
                 <span className="sm:hidden">– </span>
                 {formatAssetPrice(activePlan.entryHigh, asset)}
               </span>
             </div>
           </div>
-          <div className="rounded-xl bg-[#EEFCF3] border border-[#BBF7D0] px-2 py-2 flex flex-col justify-center min-w-0">
-            <div className="text-[10px] font-bold text-[#047857] truncate">
-              {activePlan.direction === 'SHORT'
-                ? 'เป้ากำไร SELL'
-                : activePlan.action === 'EXIT'
-                ? 'แนวต้านรีบาวด์'
-                : 'เป้าทำกำไร'}
+          <div className="rounded-xl kairo-recessed border-[#0F9670]/25 dark:border-[#30C596]/25 px-2.5 py-2 flex flex-col justify-center min-w-0">
+            <div className="text-[10px] font-extrabold text-[#0E7F5F] dark:text-[#4AD1A6] truncate">
+              {activePlan.direction === 'SHORT' ? 'เป้ากำไร SELL (TP1)' : 'เป้าทำกำไร (TP1)'}
             </div>
-            <div className="text-xs font-black text-[#00A83E] tabular-nums mt-0.5 truncate">
+            <div className="text-xs font-black text-[#0E7F5F] dark:text-[#4AD1A6] tabular-nums mt-0.5 truncate">
               {formatAssetPrice(activePlan.takeProfit1, asset)}
             </div>
           </div>
-          <div className="rounded-xl bg-[#FFF1F3] border border-[#FECDD3] px-2 py-2 flex flex-col justify-center min-w-0">
-            <div className="text-[10px] font-bold text-[#BE123C] truncate">
-              {activePlan.direction === 'SHORT' ? 'จุดตัดขาดทุน (บน)' : 'จุดตัดขาดทุน'}
+          <div className="rounded-xl kairo-recessed border-[#C83E56]/25 dark:border-[#EB6B80]/25 px-2.5 py-2 flex flex-col justify-center min-w-0">
+            <div className="text-[10px] font-extrabold text-[#B53149] dark:text-[#F07C8F] truncate">
+              {activePlan.direction === 'SHORT' ? 'จุดตัดขาดทุน SL (บน)' : 'จุดตัดขาดทุน (SL)'}
             </div>
-            <div className="text-xs font-black text-[#E11D48] tabular-nums mt-0.5 truncate">
+            <div className="text-xs font-black text-[#B53149] dark:text-[#F07C8F] tabular-nums mt-0.5 truncate">
               {formatAssetPrice(activePlan.stopLoss, asset)}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* AI Magic Complete Line Guide & Chart Narrative (Easy-to-Understand Beginner Map!) */}
-      {showMagicOverlay && magicData && (
-        <div className="rounded-2xl bg-[#FAFBFD] border border-[#EAEEF4] p-3.5 space-y-2.5 text-[11px]">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 font-black text-[#111111]">
-              <Sparkles className="w-3.5 h-3.5 text-[#7E22CE]" />
-              <span>AI Magic Map • แผนภาพอ่านกราฟฉบับเข้าใจง่าย</span>
-            </span>
-            <span className="px-2 py-0.5 rounded-full bg-[#F3E8FF] border border-[#E9D5FF] text-[10px] font-extrabold text-[#7E22CE] truncate max-w-full">
-              แพทเทิร์น: {magicData.detectedPatternThai}
-            </span>
-          </div>
-
-          <p className="text-[11px] font-semibold text-[#475569] leading-relaxed">
-            <strong className="text-[#111111]">กราฟ ({timeframe}) กำลังเกิดอะไรขึ้น:</strong> {magicData.happeningNowThai}
-          </p>
-          {activePlan?.mtfAlignmentNoteThai && (
-            <div
-              className={`rounded-xl px-2.5 py-1.5 text-[10.5px] font-extrabold border ${
-                activePlan.mtfRelation === 'COUNTER_SHIFT'
-                  ? 'bg-[#FFF9EB] border-[#FDE68A] text-[#B45309]'
-                  : activePlan.mtfRelation === 'ALIGNED'
-                  ? 'bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]'
-                  : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#475569]'
-              }`}
-            >
-              {activePlan.mtfRelation === 'COUNTER_SHIFT'
-                ? '⚡ Multi-Timeframe Alert: '
-                : activePlan.mtfRelation === 'ALIGNED'
-                ? '✓ Multi-Timeframe Sync: '
-                : '◎ Macro Anchor: '}
-              {activePlan.mtfAlignmentNoteThai}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1">
-            {activePlan && (
-              <>
-                <div className="rounded-xl bg-[#FFF9EB] border border-[#FDE68A] px-2.5 py-2 space-y-0.5">
-                  <div className="font-black text-[#B45309]">🟡 โซนเข้าแผน ({activePlan.direction === 'SHORT' ? 'ดัก SELL' : 'เข้าซื้อ'})</div>
-                  <div className="font-extrabold text-[#111111] tabular-nums">
-                    {formatAssetPrice(activePlan.entryLow, asset)} – {formatAssetPrice(activePlan.entryHigh, asset)}
-                  </div>
-                  <div className="text-[10px] text-[#64748B]">แถบเหลือง = จุดรอเข้าไม้ได้เปรียบ ไม่ไล่ราคา</div>
-                </div>
-                <div className="rounded-xl bg-[#EEFCF3] border border-[#BBF7D0] px-2.5 py-2 space-y-0.5">
-                  <div className="font-black text-[#008531]">🟢 เป้ากำไร TP1 / TP2</div>
-                  <div className="font-extrabold text-[#111111] tabular-nums">
-                    {formatAssetPrice(activePlan.takeProfit1, asset)} / {formatAssetPrice(activePlan.takeProfit2, asset)}
-                  </div>
-                  <div className="text-[10px] text-[#64748B]">เส้นประเขียว = จุดแบ่งปิดล็อกกำไรตามแผน</div>
-                </div>
-                <div className="rounded-xl bg-[#FFF1F3] border border-[#FECDD3] px-2.5 py-2 space-y-0.5">
-                  <div className="font-black text-[#BE123C]">🔴 จุดตัดขาดทุน SL</div>
-                  <div className="font-extrabold text-[#111111] tabular-nums">
-                    {formatAssetPrice(activePlan.stopLoss, asset)}
-                  </div>
-                  <div className="text-[10px] text-[#64748B]">เส้นประแดง = ถ้าเกินจุดนี้แผนผิดทาง ต้องคัททันที</div>
-                </div>
-              </>
-            )}
-
-            {magicData.fibs && (
-              <div className="rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] px-2.5 py-2 space-y-0.5">
-                <div className="font-black text-[#0284C7]">🔵 เส้นประฟ้า (Fibonacci)</div>
-                <div className="font-extrabold text-[#111111] tabular-nums flex flex-wrap gap-x-2 leading-snug">
-                  <span>38.2%: {formatAssetPrice(magicData.fibs.fib382, asset)}</span>
-                  <span>61.8%★: {formatAssetPrice(magicData.fibs.fib618, asset)}</span>
-                </div>
-                <div className="text-[10px] text-[#64748B]">สัดส่วนพักตัวมาตรฐานที่ราคามักเด้งกลับตัว</div>
-              </div>
-            )}
-
-            <div className="rounded-xl bg-white border border-[#EAEEF4] px-2.5 py-2 space-y-0.5">
-              <div className="font-black text-[#111111]">🟠 เส้นแนวโน้ม + EMA 21 / 50</div>
-              <div className="text-[10px] text-[#475569] leading-snug">
-                เส้นแดงลากเชื่อมยอดต้าน • เส้นเขียวลากเชื่อมฐานรับ • เส้นส้ม/ฟ้า = ค่าเฉลี่ย EMA บอกทิศทางเทรนด์
-              </div>
-            </div>
-
-            <div className="rounded-xl bg-white border border-[#EAEEF4] px-2.5 py-2 space-y-0.5">
-              <div className="font-black text-[#111111]">🔁 หมุด High / Low / จุดกลับตัว</div>
-              <div className="text-[10px] text-[#475569] leading-snug">
-                ชี้จุดสูงสุด–ต่ำสุดจริง และแท่งที่เกิดแรงปฏิเสธ/กลับตัว ({magicData.reversalCount} จุดในกรอบนี้)
-              </div>
-            </div>
-
-            <div className="rounded-xl bg-[#EEF2FF] border border-[#C7D2FE] px-2.5 py-2 space-y-0.5 sm:col-span-2 lg:col-span-3">
-              <div className="font-black text-[#4338CA]">
-                🏦 Smart Money Concepts (SMC: {magicData.smc.structureTag})
-              </div>
-              <div className="text-[10px] text-[#475569] leading-snug flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
-                {magicData.smc.demandZone && (
-                  <span>
-                    <strong className="text-[#047857]">Demand:</strong> {formatAssetPrice(magicData.smc.demandZone[0], asset)}–{formatAssetPrice(magicData.smc.demandZone[1], asset)}
-                  </span>
-                )}
-                {magicData.smc.supplyZone && (
-                  <span>
-                    <strong className="text-[#BE123C]">Supply:</strong> {formatAssetPrice(magicData.smc.supplyZone[0], asset)}–{formatAssetPrice(magicData.smc.supplyZone[1], asset)}
-                  </span>
-                )}
-                {magicData.smc.orderBlock && (
-                  <span>
-                    <strong className="text-[#4338CA]">
-                      {magicData.smc.orderBlock.dir === 'BULL' ? 'Bullish OB' : 'Bearish OB'}:
-                    </strong>{' '}
-                    {formatAssetPrice(magicData.smc.orderBlock.band[0], asset)}–{formatAssetPrice(magicData.smc.orderBlock.band[1], asset)}
-                  </span>
-                )}
-                {magicData.smc.fvgZone && (
-                  <span>
-                    <strong className="text-[#7E22CE]">FVG:</strong> {formatAssetPrice(magicData.smc.fvgZone[0], asset)}–{formatAssetPrice(magicData.smc.fvgZone[1], asset)}
-                  </span>
-                )}
-              </div>
             </div>
           </div>
         </div>

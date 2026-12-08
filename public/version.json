@@ -1,19 +1,20 @@
 {
   "appName": "KairoPro",
-  "version": "1.0.29",
-  "releasedAt": "2026-12-03T16:18:25.614Z",
+  "version": "2.1.0",
+  "releasedAt": "2026-12-08T04:32:11.172Z",
   "copyright": "© Mr.KAJORN",
-  "downloadUrl": "https://github.com/mrkajorn/kairopro-releases/releases/download/v1.0.29",
-  "winAssetUrl": "https://github.com/mrkajorn/kairopro-releases/releases/download/v1.0.29/KairoPro-1.0.29-Windows.exe",
-  "macAssetUrl": "https://github.com/mrkajorn/kairopro-releases/releases/download/v1.0.29/KairoPro-1.0.29-macOS.dmg",
+  "downloadUrl": "https://github.com/mrkajorn/kairopro-releases/releases/download/v2.1.0",
+  "winAssetUrl": "https://github.com/mrkajorn/kairopro-releases/releases/download/v2.1.0/KairoPro-2.1.0-Windows.exe",
+  "macAssetUrl": "https://github.com/mrkajorn/kairopro-releases/releases/download/v2.1.0/KairoPro-2.1.0-macOS.dmg",
   "androidAssetUrl": "https://github.com/mrkajorn/kairopro-releases/releases/download/v1.0.25/KairoPro-1.0.25-Android.apk",
   "notesThai": [
+    "ยกเครื่อง KairoPro v2.1 Institutional Split-Workbench ไร้กรอบซ้อนกล่อง, หลอด Vernier Scale ใหม่, ปุ่มติดตั้ง Ollama 1 คลิก, สแกนเนอร์โปรทั้งจักรวาล, Quick-Inspector พร้อมกราฟย่อย, Live Market Tape + นับถอยหลังตลาด + News Risk Shield และ Portfolio Exposure Radar",
+    "ยกเครื่องดีไซน์ Luminous Atelier 2.0, Kairo Core Built-in Edge AI (1 คลิก), แก้ราคาคริปโตเรียลไทม์, การ์ดหลอด TP/SL 3 มิติใหม่, ปักหมุด/คัดลอกราคาสด และถอดเส้น Fib ออกจากกราฟ AI",
     "ปรับปรุงตรรกะคณิตศาสตร์และเทคนิค AI (Support/Resistance, Limit Entry, R:R/TP1, Micro-cap Crypto & 3-Color Slider)",
     "ปรับปรุง AI Forex และหุ้นให้ยึดหลักซื้อแนวรับ/Demand และขายแนวต้าน/Supply พร้อมกันการไล่ SELL ที่แนวรับและไล่ BUY ที่แนวต้าน",
     "เพิ่ม Multi-Timeframe Adaptive AI Plan ปรับระยะเข้า–SL–TP และวาดแผนอัจฉริยะเฉพาะแต่ละไทม์เฟรม (M15–MN & 1D–MAX) พร้อมคงวินัยตามเทรนด์ใหญ่",
     "อัปเกรด Forex AI SMC + Sudden Shock Guard, แยกไทม์เฟรม M15–MN, วาดกราฟ Magic SMC (OB/FVG/Supply/Demand), หลอด 3 สีโซนเข้าเหลือง และแก้บั๊กทั้งระบบ",
     "Quantum AI V3 (Multi-Horizon Institutional Brain): ออกแบบระบบวิเคราะห์ AI ใหม่ทั้งหมดแยก 3 ระยะอิสระ (เทรดสั้น EMA8/VWAP/Z10 • เทรดกลาง BOS/POC/CMF+OBV • เทรดยาว Fundamental/SMA200/Z200/13F)",
-    "Market Regime & Walk-Forward Telemetry: ตรวจจับสภาวะตลาดอัตโนมัติ (เทรนด์ชัด / ไซด์เวย์ / ผันผวนสูงผิดปกติ) ด้วย ADX, CHOP 14, Efficiency Ratio, EPS Beat Streak, คำเตือนใกล้งบ พร้อมสถิติ Win Rate %, Expectancy (+R) และสัดส่วนขนาดไม้ Quarter-Kelly",
-    "UI แผน AI โฉมใหม่บนหน้าข้อมูลทรัพย์สิน: เปรียบเทียบแผนสั้น-กลาง-ยาวได้ในคลิกเดียว พร้อมแถบ Telemetry เรียลไทม์บนหน้า Bento"
+    "Market Regime & Walk-Forward Telemetry: ตรวจจับสภาวะตลาดอัตโนมัติ (เทรนด์ชัด / ไซด์เวย์ / ผันผวนสูงผิดปกติ) ด้วย ADX, CHOP 14, Efficiency Ratio, EPS Beat Streak, คำเตือนใกล้งบ พร้อมสถิติ Win Rate %, Expectancy (+R) และสัดส่วนขนาดไม้ Quarter-Kelly"
   ]
 }
